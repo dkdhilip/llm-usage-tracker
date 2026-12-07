@@ -92,7 +92,7 @@ describe("ConnectPanel", () => {
   it("names every provider that one OpenAI-client block serves", async () => {
     render(<ConnectPanel keyInfo={key(["openai", "openrouter", "bedrock"])} configuredProviders={[]} />);
     const box = await screen.findByTestId("connect-openai");
-    expect(within(box).getByText("OpenAI, OpenRouter and Amazon Bedrock")).toBeTruthy();
+    expect(within(box).getByText("OpenAI, Amazon Bedrock and OpenRouter")).toBeTruthy();
     expect(box.textContent).toMatch(/openrouter\/<vendor>\/<model>/);
     expect(box.textContent).toContain("bedrock/global.anthropic");
     expect(screen.getAllByTestId(/^connect-(openai|anthropic|gemini)$/)).toHaveLength(1);

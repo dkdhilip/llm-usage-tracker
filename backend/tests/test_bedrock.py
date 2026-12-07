@@ -272,3 +272,8 @@ def test_the_monthly_cap_applies_to_bedrock_like_any_provider(admin_client, mock
     )
     assert r.status_code == 402 and r.json()["detail"]["type"] == "live_cap_exceeded"
     assert "bedrock" in r.json()["detail"]["message"]
+
+
+def test_the_provider_cards_are_listed_with_openrouter_last(admin_client):
+    order = [p["provider"] for p in admin_client.get("/api/workspace/providers").json()]
+    assert order == ["openai", "anthropic", "gemini", "bedrock", "openrouter"]

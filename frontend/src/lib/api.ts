@@ -123,7 +123,7 @@ export function friendlyDetail(detail: unknown): string {
 }
 
 // ---- types ----
-export const PROVIDERS = ["openai", "anthropic", "gemini", "openrouter", "bedrock"] as const;
+export const PROVIDERS = ["openai", "anthropic", "gemini", "bedrock", "openrouter"] as const;
 export type Provider = (typeof PROVIDERS)[number];
 export type WorkspaceRole = "admin" | "member";
 

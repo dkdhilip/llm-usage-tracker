@@ -132,7 +132,7 @@ export function GettingStarted({
             text={
               hasProvider
                 ? "A provider is connected. Add more any time under Providers."
-                : "Attach your OpenAI, Anthropic, Gemini, OpenRouter or Amazon Bedrock key so the gateway can call the provider."
+                : "Attach your OpenAI, Anthropic, Gemini, Amazon Bedrock or OpenRouter key so the gateway can call the provider."
             }
             action={
               <Button size="sm" variant={variant(0)} onClick={onProviders}>
