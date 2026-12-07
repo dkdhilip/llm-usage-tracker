@@ -94,7 +94,7 @@ export function ConnectPanel({
   const viaOpenRouter = allowedProviders.includes("openrouter");
   const viaBedrock = allowedProviders.includes("bedrock");
   // the providers this one OpenAI-client block serves: "OpenAI and OpenRouter", "OpenRouter, Amazon Bedrock and OpenAI"
-  const openaiBlockNames = ["openai", "openrouter", "bedrock"].filter((x) => allowedProviders.includes(x)).map(providerName);
+  const openaiBlockNames = ["openai", "bedrock", "openrouter"].filter((x) => allowedProviders.includes(x)).map(providerName);
   const openaiBlockLabel =
     openaiBlockNames.length === 1
       ? `${openaiBlockNames[0]} (through the OpenAI client)`

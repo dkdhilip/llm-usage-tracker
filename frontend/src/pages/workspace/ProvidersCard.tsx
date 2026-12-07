@@ -215,7 +215,7 @@ export function ProvidersCard({
   return (
     <Card title="Provider keys">
       <p className="mb-4 text-sm text-fg-muted">
-        Attach the workspace's own OpenAI / Anthropic / Gemini / OpenRouter / Amazon Bedrock key and set a monthly cap (optional: with no
+        Attach the workspace's own OpenAI / Anthropic / Gemini / Amazon Bedrock / OpenRouter key and set a monthly cap (optional: with no
         cap there is no limit). Virtual keys for a configured provider hit the real provider on this key, up to its cap if
         it has one. Only the last 4 digits are shown back.
       </p>

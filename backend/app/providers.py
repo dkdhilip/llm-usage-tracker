@@ -15,7 +15,7 @@ import httpx
 
 from app.config import settings
 
-SUPPORTED = ("openai", "anthropic", "gemini", "openrouter", "bedrock")
+SUPPORTED = ("openai", "anthropic", "gemini", "bedrock", "openrouter")
 
 ENV_VARS = {
     "openai": "OPENAI_API_KEY",
