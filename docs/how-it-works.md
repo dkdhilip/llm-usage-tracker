@@ -60,7 +60,7 @@ price table for that workspace's own cost calculations only (`cost_source: "work
 uniformly across every endpoint. See [Model pricing registry](data-model.md#model-pricing-registry) below.
 
 **Workspace live mode.** The Workspace Admin attaches the workspace's **own**
-OpenAI/Anthropic/Gemini/OpenRouter key(s) (encrypted at rest, shown back only as `····last4`),
+OpenAI/Anthropic/Gemini/OpenRouter/Bedrock key(s) (encrypted at rest, shown back only as `····last4`),
 each with its **own monthly spend cap** (no limit until an admin sets one; the server can set a default with `LIVE_CAP_DEFAULT_USD`). The workspace's
 virtual keys call real providers billed to that key, blocked once that provider's monthly spend
 hits its cap. Each key has an **on/off** flag (`allow_live`) the admin toggles to pause billing
@@ -73,7 +73,7 @@ members / open invites / stored usage rows / requests-per-hour, and the server-e
 per-provider live-spend cap. No password reset yet.
 
 **Cost**: for **OpenRouter** calls it's the provider's *actual* charge (`usage.cost`).
-OpenAI/Anthropic/Gemini don't return a per-request cost, so those are **estimated** as
+OpenAI/Anthropic/Gemini/Bedrock don't return a per-request cost, so those are **estimated** as
 tokens × a hand-maintained price table (extensible at runtime via `MODEL_PRICING_OVERRIDES_PATH`
 — no code deploy needed for a newly released model). When a model isn't registered *and* the
 provider reports no charge, the row is honestly `cost_source = "unknown"` (`cost = NULL`) —

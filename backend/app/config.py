@@ -76,6 +76,10 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: str = ""
     OPENROUTER_API_KEY: str = ""
     GEMINI_API_KEY: str = ""  # Google AI Studio key; used via the OpenAI-compatible endpoint
+    # Amazon Bedrock API key (the bearer-token kind, from the Bedrock console). Bedrock is regional, so every
+    # call goes to BEDROCK_REGION; the region is one setting for the whole instance, not per workspace.
+    BEDROCK_API_KEY: str = ""
+    BEDROCK_REGION: str = "us-east-1"
 
     # Seconds to cache a provider liveness check.
     PROVIDER_CHECK_TTL: int = 300
@@ -198,6 +202,7 @@ class Settings(BaseSettings):
             "anthropic": self.ANTHROPIC_API_KEY,
             "openrouter": self.OPENROUTER_API_KEY,
             "gemini": self.GEMINI_API_KEY,
+            "bedrock": self.BEDROCK_API_KEY,
         }.get(provider, "")
 
 

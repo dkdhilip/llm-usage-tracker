@@ -191,6 +191,7 @@ def test_retired_status_never_hides_a_priced_current_model(on):
     assert not (retired_now & offered)
     # every other priced model that is not restricted is offered
     expected = {k for k in pricing.CONFIGURED_PRICING if k not in retired_now and pricing.lifecycle_for(*k)["status"] != "restricted"}
+    expected |= {("bedrock", m) for m in pricing.BEDROCK_CATALOG}  # Bedrock is priced by ID shape, not by table row
     assert offered == expected
 
 

@@ -14,7 +14,7 @@ export function CostWarning() {
         <Badge variant="success" className={WRAP}>
           OpenRouter: actual provider charge
         </Badge>
-        <Badge className={WRAP}>OpenAI, Anthropic, Gemini: estimated from our price table</Badge>
+        <Badge className={WRAP}>OpenAI, Anthropic, Gemini, Amazon Bedrock: estimated from our price table</Badge>
       </div>
     </InlineAlert>
   );

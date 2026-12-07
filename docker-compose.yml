@@ -40,6 +40,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      BEDROCK_API_KEY: ${BEDROCK_API_KEY:-}
+      BEDROCK_REGION: ${BEDROCK_REGION:-us-east-1}
     ports:
       - "8000:8000"
     volumes:

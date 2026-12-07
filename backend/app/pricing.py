@@ -28,6 +28,7 @@ text rate. A real provider-reported charge always wins over these estimates."""
 
 import json
 import os
+import re
 from datetime import UTC, datetime
 
 Pricing = dict[str, float]
@@ -51,6 +52,12 @@ CATALOG_SOURCES: dict[str, tuple[str, ...]] = {
         "https://ai.google.dev/gemini-api/docs/deprecations",
     ),
     "openrouter": ("https://openrouter.ai/api/v1/models",),
+    # AWS's own machine-readable price lists (the pricing page itself is rendered by script). Bedrock prices are
+    # verified separately: see BEDROCK_PRICES_VERIFIED.
+    "bedrock": (
+        "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+        "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/current/index.json",
+    ),
 }
 
 CONFIGURED_PRICING: dict[tuple[str, str], Pricing] = {
@@ -408,7 +415,119 @@ def _load_overrides() -> dict[tuple[str, str], Pricing]:
 CONFIGURED_PRICING.update(_load_overrides())
 CONFIGURED_PRICING.update({k: v for k, v in LEGACY_PRICING.items() if k not in CONFIGURED_PRICING})
 
-PROVIDERS = ("openai", "anthropic", "gemini", "openrouter")
+PROVIDERS = ("openai", "anthropic", "gemini", "openrouter", "bedrock")
+
+
+# ---- Amazon Bedrock ----
+# Bedrock addresses a model by an ID that varies with how it is routed: `anthropic.claude-sonnet-5-5` (in region),
+# `us.anthropic.claude-sonnet-5-5` (a geographic cross-region profile) and `global.anthropic.claude-sonnet-5-5` (a global
+# profile) are the same model, and AWS prices the last one differently from the first two. So Bedrock is priced from the
+# ID's shape instead of one table row per spelling: strip the profile prefix and the vendor, the version suffix
+# (`-v1:0`) and the snapshot date, and look the remaining family up. Two rates per family: "standard" (in-region and
+# geographic profiles) and "global" (None where AWS lists no global rate, so such a model is never priced at a guess).
+# Source: AWS's price lists (CATALOG_SOURCES["bedrock"]), us-east-1, on-demand, USD per 1M tokens. Every commercial
+# region lists the same rate; AWS GovCloud is ~9% higher and is not covered. Models not listed here stay unpriced
+# (cost "unknown") until an admin prices them on the Workspace page or in MODEL_PRICING_OVERRIDES_PATH.
+BEDROCK_PRICES_VERIFIED = "2026-12-07"  # the AWS price lists were published 2026-12-03/04
+
+
+def _rate(input_: float, output: float) -> Pricing:
+    return {"input": input_, "output": output}
+
+
+_BEDROCK_RATES: dict[str, tuple[Pricing, Pricing | None]] = {
+    # Claude (Anthropic). Haiku 5.5 is the <=100K-token tier, like the Anthropic table above.
+    "claude-fable-5-2": (_rate(8.8, 44.0), _rate(8.0, 40.0)),
+    "claude-fable-5-1": (_rate(11.0, 55.0), _rate(10.0, 50.0)),
+    "claude-fable-5": (_rate(11.0, 55.0), _rate(10.0, 50.0)),
+    "claude-mythos-5-2": (_rate(8.8, 44.0), _rate(8.0, 40.0)),
+    "claude-mythos-5-1": (_rate(11.0, 55.0), _rate(10.0, 50.0)),
+    "claude-mythos-5": (_rate(11.0, 55.0), None),
+    "claude-mythos-preview": (_rate(27.5, 137.5), None),
+    "claude-opus-5-5": (_rate(4.4, 22.0), _rate(4.0, 20.0)),
+    "claude-opus-5": (_rate(5.5, 27.5), _rate(5.0, 25.0)),
+    "claude-opus-4-8": (_rate(5.5, 27.5), _rate(5.0, 25.0)),
+    "claude-opus-4-7": (_rate(5.5, 27.5), _rate(5.0, 25.0)),
+    "claude-opus-4-6": (_rate(5.5, 27.5), _rate(5.0, 25.0)),
+    "claude-opus-4-5": (_rate(5.5, 27.5), _rate(5.0, 25.0)),
+    "claude-opus-4-1": (_rate(15.0, 75.0), None),
+    "claude-opus-4": (_rate(15.0, 75.0), None),
+    "claude-sonnet-5-5": (_rate(2.2, 11.0), _rate(2.0, 10.0)),
+    "claude-sonnet-5": (_rate(2.2, 11.0), _rate(2.0, 10.0)),
+    "claude-sonnet-4-6": (_rate(3.3, 16.5), _rate(3.0, 15.0)),
+    "claude-sonnet-4-5": (_rate(3.3, 16.5), _rate(3.0, 15.0)),
+    "claude-sonnet-4": (_rate(3.0, 15.0), _rate(3.0, 15.0)),
+    "claude-haiku-5-5": (_rate(0.11, 0.55), _rate(0.10, 0.50)),
+    "claude-haiku-4-5": (_rate(1.1, 5.5), _rate(1.0, 5.0)),
+    "claude-3-7-sonnet": (_rate(3.0, 15.0), None),
+    "claude-3-5-sonnet": (_rate(3.0, 15.0), None),  # v1 and v2 share the rate
+    "claude-3-5-haiku": (_rate(0.8, 4.0), None),
+    "claude-3-haiku": (_rate(0.25, 1.25), None),
+    "claude-3-sonnet": (_rate(3.0, 15.0), None),
+    "claude-3-opus": (_rate(15.0, 75.0), None),
+    # Amazon Nova
+    "nova-micro": (_rate(0.035, 0.14), None),
+    "nova-lite": (_rate(0.06, 0.24), None),
+    "nova-pro": (_rate(0.80, 3.20), None),
+    "nova-premier": (_rate(2.50, 12.50), None),
+    "nova-2-lite": (_rate(0.33, 2.75), _rate(0.30, 2.50)),
+    # Meta Llama
+    "llama3-1-8b-instruct": (_rate(0.22, 0.22), None),
+    "llama3-1-70b-instruct": (_rate(0.72, 0.72), None),
+    "llama3-2-1b-instruct": (_rate(0.10, 0.10), None),
+    "llama3-2-3b-instruct": (_rate(0.15, 0.15), None),
+    "llama3-2-11b-instruct": (_rate(0.16, 0.16), None),
+    "llama3-2-90b-instruct": (_rate(0.72, 0.72), None),
+    "llama3-3-70b-instruct": (_rate(0.72, 0.72), None),
+    "llama4-scout-17b-instruct": (_rate(0.17, 0.66), None),
+    "llama4-maverick-17b-instruct": (_rate(0.24, 0.97), None),
+    # OpenAI open-weight models on Bedrock
+    "gpt-oss-120b": (_rate(0.15, 0.60), None),
+    "gpt-oss-20b": (_rate(0.07, 0.30), None),
+}
+
+# What the Playground offers for Bedrock: IDs that can be called as written (a global profile works from any commercial
+# region, and these Nova models are served in region). Any other Bedrock ID a client sends is still priced above.
+BEDROCK_CATALOG: tuple[str, ...] = (
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-opus-5-5",
+    "global.anthropic.claude-sonnet-4-5-20250929-v1:0",
+    "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "amazon.nova-pro-v1:0",
+    "amazon.nova-lite-v1:0",
+    "amazon.nova-micro-v1:0",
+)
+
+_BEDROCK_PROFILE_PREFIXES = ("global", "us", "eu", "apac", "jp", "au", "ca", "us-gov")
+
+
+def bedrock_family(model: str) -> tuple[bool, str] | None:
+    """(is_global_profile, family) for a Bedrock model ID, inference-profile ID or ARN; None when it is not shaped like
+    `[<profile>.]<vendor>.<model>` (an application inference profile's ARN, for one)."""
+    m = model.strip()
+    if m.startswith("arn:"):
+        m = m.rsplit("/", 1)[-1]  # a model or system inference-profile ARN ends in the ID
+    is_global = False
+    head, _, rest = m.partition(".")
+    if head in _BEDROCK_PROFILE_PREFIXES and "." in rest:
+        is_global, m = head == "global", rest
+    _vendor, dot, name = m.partition(".")
+    if not dot or not name:
+        return None
+    name = re.sub(r"-(?:v\d+(?::\d+)?|\d+:\d+)$", "", name)  # -v1:0, -v2, -1:0
+    name = re.sub(r"-\d{8}$", "", name)  # snapshot date
+    return is_global, name
+
+
+def _bedrock_price(model: str) -> Pricing | None:
+    parts = bedrock_family(model)
+    if parts is None:
+        return None
+    is_global, family = parts
+    rates = _BEDROCK_RATES.get(family)
+    if rates is None:
+        return None
+    return rates[1] if is_global else rates[0]  # a global profile of a model with no global rate stays unpriced
 
 
 def _today() -> str:
@@ -426,6 +545,8 @@ def resolve_model(provider: str, model: str) -> str:
 
 def price_for(provider: str, model: str) -> Pricing | None:
     """None => this (provider, model) isn't registered. Callers must not guess."""
+    if provider == "bedrock" and (provider, model) not in CONFIGURED_PRICING:
+        return _bedrock_price(model)  # an exact entry (an operator's override) wins; otherwise price by the ID's shape
     model = resolve_model(provider, model)
     p = CONFIGURED_PRICING.get((provider, model))
     if p is None:
@@ -531,4 +652,17 @@ def models_catalog() -> list[dict]:
         if "replacement" in life:
             entry["replacement"] = life["replacement"]
         out.append(entry)
+    listed = {(e["provider"], e["model"]) for e in out}
+    for model in BEDROCK_CATALOG:
+        p = price_for("bedrock", model)
+        if p is not None and ("bedrock", model) not in listed:
+            out.append(
+                {
+                    "provider": "bedrock",
+                    "model": model,
+                    "input_per_1m": p["input"],
+                    "output_per_1m": p["output"],
+                    "status": "active",
+                }
+            )
     return out
