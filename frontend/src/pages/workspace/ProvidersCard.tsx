@@ -5,7 +5,19 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/Card";
 import { Input } from "../../components/ui/Field";
 import { InlineAlert } from "../../components/ui/InlineAlert";
+import { useConfirmDialog } from "../../components/ui/useConfirmDialog";
 import { providerName, usd } from "../../lib/format";
+
+/** What is wrong with a typed monthly cap, or null if it can be saved. An empty box or a 0 used to be saved as a cap
+ *  of $0, which blocks every request and shows "cap reached" without anyone having asked for that. */
+export function capProblem(text: string): string | null {
+  const t = text.trim();
+  if (t === "") return "Enter the monthly cap in dollars (for example 20), or choose Use default for no limit.";
+  const n = Number(t);
+  if (!Number.isFinite(n) || n < 0) return "The cap must be a number of dollars, such as 20.";
+  if (n === 0) return "A cap of $0 would block every request. Enter an amount above 0, or choose Use default for no limit.";
+  return null;
+}
 
 // ---------- provider keys + caps ----------
 export function ProviderRow({
@@ -26,6 +38,7 @@ export function ProviderRow({
   const [busy, setBusy] = useState<null | "key" | "cap">(null);
   const [err, setErr] = useState<string | null>(null);
   const name = providerName(p.provider);
+  const { confirm, dialog } = useConfirmDialog();
 
   const run = async (kind: "key" | "cap", fn: () => Promise<unknown>) => {
     setBusy(kind);
@@ -62,7 +75,17 @@ export function ProviderRow({
               variant="danger"
               aria-label={`Clear ${name} key`}
               disabled={busy !== null}
-              onClick={() => run("key", () => api.clearWorkspaceProviderKey(p.provider))}
+              onClick={async () => {
+                const ok = await confirm({
+                  title: `Remove the ${name} key?`,
+                  body:
+                    `Virtual keys that use ${name} will stop getting responses until a new ${name} key is added. ` +
+                    "Your usage history is kept.",
+                  confirmLabel: "Remove key",
+                  tone: "danger",
+                });
+                if (ok) await run("key", () => api.clearWorkspaceProviderKey(p.provider));
+              }}
             >
               Clear
             </Button>
@@ -138,18 +161,26 @@ export function ProviderRow({
               className="!w-28"
               placeholder={p.monthly_cap_usd != null ? String(p.monthly_cap_usd) : defaultCap != null ? `${defaultCap} (default)` : "no limit"}
               value={cap}
-              onChange={(e) => setCap(e.target.value)}
+              onChange={(e) => {
+                setCap(e.target.value);
+                setErr(null);
+              }}
             />
             <Button
               size="sm"
               aria-label={`Set monthly cap for ${name}`}
-              disabled={busy !== null || cap.trim() === ""}
-              onClick={() =>
-                run("cap", async () => {
+              disabled={busy !== null}
+              onClick={() => {
+                const problem = capProblem(cap);
+                if (problem) {
+                  setErr(problem);
+                  return;
+                }
+                return run("cap", async () => {
                   await api.setWorkspaceProviderCap(p.provider, Number(cap));
                   setCap("");
-                })
-              }
+                });
+              }}
             >
               Set
             </Button>
@@ -167,6 +198,7 @@ export function ProviderRow({
         </div>
       )}
       {err && <InlineAlert tone="error">{err}</InlineAlert>}
+      {dialog}
     </li>
   );
 }
