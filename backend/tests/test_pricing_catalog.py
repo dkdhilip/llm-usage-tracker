@@ -25,7 +25,10 @@ def _listed() -> set[tuple[str, str]]:
     return {(m["provider"], m["model"]) for m in pricing.models_catalog()}
 
 
-def test_current_models_of_all_four_providers_are_offered_with_their_listed_prices():
+def test_current_models_of_all_four_providers_are_offered_with_their_listed_prices(monkeypatch):
+    # CURRENT holds the rates as listed before any scheduled change (pricing.PRICE_CHANGES); pin the date so the
+    # test does not break on the day one of those takes effect. test_pricing_lifecycle covers the changes themselves.
+    monkeypatch.setattr(pricing, "_today", lambda: "2026-11-30")
     listed = _listed()
     for key, (inp, out) in CURRENT.items():
         assert key in listed, key
