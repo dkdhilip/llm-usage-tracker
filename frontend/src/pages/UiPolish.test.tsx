@@ -110,6 +110,8 @@ describe("Workspace provider keys", () => {
     expect(screen.queryByPlaceholderText("paste openai key")).toBeNull(); // a saved key: no entry field yet
 
     await user.click(screen.getByRole("button", { name: /^Clear .+ key$/ }));
+    expect(api.clearWorkspaceProviderKey).not.toHaveBeenCalled(); // asks first
+    await user.click(await screen.findByRole("button", { name: "Remove key" }));
     await waitFor(() => expect(api.clearWorkspaceProviderKey).toHaveBeenCalledWith("openai"));
     const input = await screen.findByPlaceholderText("paste openai key"); // back, with no reload
     expect(input).toBeTruthy();
