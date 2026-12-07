@@ -14,7 +14,7 @@ export function ProviderRow({
   onChange,
 }: {
   p: WorkspaceProvider;
-  defaultCap: number;
+  defaultCap: number | null; // null => no limit unless a cap is set
   onChange: () => void;
 }) {
   const [editing, setEditing] = useState(p.source === "none");
@@ -40,9 +40,9 @@ export function ProviderRow({
     }
   };
 
-  const effCap = p.monthly_cap_usd ?? defaultCap;
-  const pct = effCap > 0 ? (p.spend_this_month / effCap) * 100 : 100;
-  const over = pct >= 100;
+  const effCap = p.monthly_cap_usd ?? defaultCap; // null => no limit
+  const pct = effCap == null ? 0 : effCap > 0 ? (p.spend_this_month / effCap) * 100 : 100;
+  const over = effCap != null && pct >= 100;
   const warn = !over && pct >= 80;
 
   return (
@@ -109,23 +109,25 @@ export function ProviderRow({
           <div className="flex justify-between gap-2 text-ui text-fg-muted">
             <span>Live spend this month</span>
             <span className={over ? "font-semibold text-danger-fg" : warn ? "font-semibold text-warning-fg" : undefined}>
-              {usd(p.spend_this_month)} / {usd(effCap)}
+              {effCap == null ? `${usd(p.spend_this_month)} · no limit` : `${usd(p.spend_this_month)} / ${usd(effCap)}`}
               {over ? " · cap reached" : ""}
             </span>
           </div>
-          <div
-            role="progressbar"
-            aria-label={`${name} spend this month`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.min(100, Math.round(pct))}
-            className="mt-1.5 h-1.5 overflow-hidden rounded bg-fill"
-          >
+          {effCap != null && (
             <div
-              className={`h-full rounded ${over ? "bg-red-600" : warn ? "bg-amber-500" : "bg-brand-500"}`}
-              style={{ width: `${Math.min(100, pct)}%` }}
-            />
-          </div>
+              role="progressbar"
+              aria-label={`${name} spend this month`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.min(100, Math.round(pct))}
+              className="mt-1.5 h-1.5 overflow-hidden rounded bg-fill"
+            >
+              <div
+                className={`h-full rounded ${over ? "bg-red-600" : warn ? "bg-amber-500" : "bg-brand-500"}`}
+                style={{ width: `${Math.min(100, pct)}%` }}
+              />
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="text-ui text-fg-muted">Monthly cap $</span>
             <Input
@@ -134,7 +136,7 @@ export function ProviderRow({
               step="1"
               aria-label={`Monthly cap for ${name} in US dollars`}
               className="!w-28"
-              placeholder={p.monthly_cap_usd != null ? String(p.monthly_cap_usd) : `${defaultCap} (default)`}
+              placeholder={p.monthly_cap_usd != null ? String(p.monthly_cap_usd) : defaultCap != null ? `${defaultCap} (default)` : "no limit"}
               value={cap}
               onChange={(e) => setCap(e.target.value)}
             />
@@ -175,14 +177,15 @@ export function ProvidersCard({
   onChange,
 }: {
   providers: WorkspaceProvider[];
-  defaultCap: number;
+  defaultCap: number | null;
   onChange: () => void;
 }) {
   return (
     <Card title="Provider keys">
       <p className="mb-4 text-sm text-fg-muted">
-        Attach the workspace's own OpenAI / Anthropic / Gemini / OpenRouter key and set a monthly cap. Virtual keys for a
-        configured provider hit the real provider on this key, up to its cap. Only the last 4 digits are shown back.
+        Attach the workspace's own OpenAI / Anthropic / Gemini / OpenRouter key and set a monthly cap (optional: with no
+        cap there is no limit). Virtual keys for a configured provider hit the real provider on this key, up to its cap if
+        it has one. Only the last 4 digits are shown back.
       </p>
       <ul className="grid gap-3 md:grid-cols-2">
         {providers.map((p) => (

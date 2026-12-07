@@ -157,7 +157,7 @@ export interface AuthUser {
 export interface Account {
   username: string;
   workspace: WorkspaceRef | null;
-  live_cap_default_usd: number;
+  live_cap_default_usd: number | null; // null => no default limit
 }
 
 export interface WorkspaceProvider {
@@ -165,7 +165,7 @@ export interface WorkspaceProvider {
   configured: boolean;
   source: "env" | "workspace" | "none";
   last4: string | null;
-  monthly_cap_usd: number | null; // null => the default applies
+  monthly_cap_usd: number | null; // null => the default applies (no limit unless the server sets one)
   spend_this_month: number;
 }
 

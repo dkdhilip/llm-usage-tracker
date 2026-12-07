@@ -114,7 +114,7 @@ class WorkspaceRef(BaseModel):
 class AccountOut(BaseModel):
     username: str
     workspace: WorkspaceRef | None
-    live_cap_default_usd: float
+    live_cap_default_usd: float | None = None  # null => no default limit
 
 
 class KeyInspect(BaseModel):

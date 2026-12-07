@@ -24,7 +24,7 @@ export function Workspace() {
   const [params, setParams] = useSearchParams();
   const [ws, setWs] = useState<WorkspaceDetail | null>(null);
   const [keys, setKeys] = useState<KeyRow[]>([]);
-  const [defaultCap, setDefaultCap] = useState(5);
+  const [defaultCap, setDefaultCap] = useState<number | null>(null); // no default limit
   const [ruleSets, setRuleSets] = useState<GuardrailRuleSets | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Whether each fetch has come back once. A later refresh keeps showing what it has instead of going back to loading.

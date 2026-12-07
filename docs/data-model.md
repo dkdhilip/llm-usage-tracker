@@ -56,7 +56,7 @@
   ciphertext, last4, monthly_cap_usd, updated_at)`, unique on `(workspace_id, provider)`. The
   workspace's own provider key; its `allow_live` virtual keys call real providers on it, and
   `enforce_workspace_cap` blocks calls on a provider once the calendar month's live spend on it
-  hits `monthly_cap_usd` (NULL ⇒ `LIVE_CAP_DEFAULT_USD`). `ciphertext` is a Fernet
+  hits `monthly_cap_usd` (NULL ⇒ `LIVE_CAP_DEFAULT_USD` if the server sets one, else no limit). `ciphertext` is a Fernet
   (AES-128-CBC + HMAC) token; the plaintext is never returned by the API. A server env var for
   the same provider always wins.
 - **model_pricing** — `(id, workspace_id → workspaces (`ON DELETE CASCADE`), provider, model,
