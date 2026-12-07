@@ -71,6 +71,23 @@ describe("Workspace tabs", () => {
     expect(screen.queryByText("Provider keys")).toBeNull(); // only the open section is in the page
   });
 
+  it("comes back to the section you were on when you leave and return, but a link with its own tab wins", async () => {
+    const first = page("/workspace?tab=providers");
+    await screen.findByText("Provider keys");
+    first.unmount(); // went to another page
+    const back = page("/workspace"); // a plain click on "Workspace" in the menu
+    expect(await screen.findByText("Provider keys")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Providers/ })).toHaveAttribute("aria-selected", "true");
+    back.unmount();
+    page("/workspace?tab=settings");
+    expect(await screen.findByRole("tab", { name: /^Settings/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opens on Keys when no section was remembered", async () => {
+    page("/workspace");
+    expect(await screen.findByRole("tab", { name: /^Keys/ })).toHaveAttribute("aria-selected", "true");
+  });
+
   it("opens the section named in the URL, and falls back to Keys for an unknown one", async () => {
     const { unmount } = page("/workspace?tab=providers");
     expect(await screen.findByText("Provider keys")).toBeInTheDocument();
