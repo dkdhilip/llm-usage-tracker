@@ -18,6 +18,14 @@ export const defaultFilters: Filters = {
   keyId: "",
 };
 
+/** Filters read back from storage: anything that is not the right type falls back to the default. */
+export function filtersFrom(raw: unknown): Filters {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const str = (k: "start" | "end" | "provider" | "model" | "keyId") => (typeof o[k] === "string" ? (o[k] as string) : "");
+  const days = typeof o.rangeDays === "number" && Number.isFinite(o.rangeDays) && o.rangeDays >= 0 ? o.rangeDays : DEFAULT_RANGE_DAYS;
+  return { rangeDays: days, start: str("start"), end: str("end"), provider: str("provider"), model: str("model"), keyId: str("keyId") };
+}
+
 /** today (0) or N days ago, as YYYY-MM-DD in UTC */
 export function isoDate(daysAgo = 0): string {
   return new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);

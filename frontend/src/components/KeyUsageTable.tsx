@@ -1,15 +1,17 @@
-import { useState } from "react";
 import type { ByKeyRow } from "../lib/api";
 import { Card } from "./Card";
 import { num, relTime, tokens } from "../lib/format";
 import { CostCell } from "./CostCell";
-import { DEFAULT_KEY_STATUSES, type KeyStatus } from "../lib/keyOptions";
+import { DEFAULT_KEY_STATUSES, isKeyStatusList, type KeyStatus } from "../lib/keyOptions";
+import { useRemembered } from "../lib/remembered";
 import { KeyStatusFilter } from "./KeyStatusFilter";
 import { PanelPlaceholder, type PanelStatus } from "./ui/PanelState";
 import { SegmentedControl } from "./ui/SegmentedControl";
 import { PHONE_QUERY, useMediaQuery } from "../lib/useMediaQuery";
 
 type SortKey = "cost" | "total_tokens" | "requests";
+
+const isSortKey = (v: unknown): v is SortKey => v === "cost" || v === "total_tokens" || v === "requests";
 
 const SORTS: { value: SortKey; label: string }[] = [
   { value: "cost", label: "Cost" },
@@ -28,8 +30,8 @@ export function KeyUsageTable({
   /** a key's status; the Dashboard passes "active" for a key it does not know */
   statusOf: (keyId: number) => KeyStatus;
 }) {
-  const [sort, setSort] = useState<SortKey>("cost");
-  const [statuses, setStatuses] = useState<KeyStatus[]>(DEFAULT_KEY_STATUSES);
+  const [sort, setSort] = useRemembered<SortKey>("key-usage-sort", "cost", isSortKey);
+  const [statuses, setStatuses] = useRemembered<KeyStatus[]>("key-usage-statuses", DEFAULT_KEY_STATUSES, isKeyStatusList);
   const phone = useMediaQuery(PHONE_QUERY);
   const shown = rows.filter((r) => statuses.includes(statusOf(r.key_id)));
   const sorted = [...shown].sort((a, b) => b[sort] - a[sort]);

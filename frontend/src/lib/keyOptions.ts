@@ -6,6 +6,10 @@ export const KEY_STATUSES: { id: KeyStatus; label: string }[] = [
   { id: "deleted", label: "Deleted" },
 ];
 
+/** A stored status choice that can be used again: a non-empty list of known statuses. */
+export const isKeyStatusList = (v: unknown): v is KeyStatus[] =>
+  Array.isArray(v) && v.length > 0 && v.every((s) => s === "active" || s === "revoked" || s === "deleted");
+
 /** What the key filters show until the user ticks more. */
 export const DEFAULT_KEY_STATUSES: KeyStatus[] = ["active"];
 
