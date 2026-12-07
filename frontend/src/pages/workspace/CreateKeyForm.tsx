@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, PROVIDERS, type BudgetPeriod, type GuardrailRuleSet, type KeyCreated } from "../../lib/api";
 import { Card } from "../../components/Card";
 import { ConnectPanel } from "../../components/ConnectPanel";
@@ -41,6 +41,15 @@ export function CreateKeyForm({
   const [budgetStart, setBudgetStart] = useState("");
   const [budgetEnd, setBudgetEnd] = useState("");
   const [created, setCreated] = useState<KeyCreated | null>(null);
+  const [creating, setCreating] = useState(false);
+  const secret = useRef<HTMLDivElement>(null);
+
+  // The new key is shown below the form, possibly out of view: bring it into view as soon as it exists.
+  useEffect(() => {
+    if (!created) return;
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    secret.current?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+  }, [created]);
   const [err, setErr] = useState<string | null>(null);
 
   const canPick = useCallback(
@@ -66,7 +75,9 @@ export function CreateKeyForm({
   }
 
   async function submit() {
+    if (creating) return;
     setErr(null);
+    setCreating(true);
     try {
       const res = await api.createKey({
         label: label.trim(),
@@ -94,6 +105,8 @@ export function CreateKeyForm({
       onCreated();
     } catch (e) {
       setErr((e as Error).message);
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -230,17 +243,19 @@ export function CreateKeyForm({
           : "Add a configured provider above — a key with no provider key returns an error, not a response."}
       </p>
 
-      <Button variant="primary" size="lg" className="w-full sm:w-auto" onClick={submit} disabled={!label.trim() || picked.length === 0}>
-        Create key
+      <Button variant="primary" size="lg" className="w-full sm:w-auto" onClick={submit} disabled={!label.trim() || picked.length === 0 || creating} aria-busy={creating}>
+        {creating ? "Creating…" : "Create key"}
       </Button>
 
       {err && <InlineAlert tone="error">{err}</InlineAlert>}
 
       {created && (
-        <SecretBox title={<div>Copy this key now — it is shown only once.</div>} value={created.key} what="Key">
-          {created.label} · {created.allowed_providers.join(", ")}
-          {created.allow_live ? " · live-allowed" : ""}
-        </SecretBox>
+        <div ref={secret} className="scroll-mt-20">
+          <SecretBox title={<div>Copy this key now — it is shown only once.</div>} value={created.key} what="Key">
+            {created.label} · {created.allowed_providers.join(", ")}
+            {created.allow_live ? " · live-allowed" : ""}
+          </SecretBox>
+        </div>
       )}
 
       {created && (
