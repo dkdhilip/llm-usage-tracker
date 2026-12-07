@@ -132,7 +132,7 @@ export function Workspace() {
         <TabPanel value="guardrails" className="max-w-4xl">
           <GuardrailsTab keys={keys} onChange={refresh} />
         </TabPanel>
-        <TabPanel value="providers" className="max-w-3xl">
+        <TabPanel value="providers" className="max-w-5xl">
           <ProvidersCard providers={providers} defaultCap={defaultCap} onChange={refresh} />
         </TabPanel>
         <TabPanel value="team" className="max-w-3xl">
