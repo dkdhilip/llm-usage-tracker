@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { api, type GuardrailRuleSets, type KeyRow, type WorkspaceDetail } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { keyStatus } from "../lib/keyOptions";
+import { readRemembered, writeRemembered } from "../lib/remembered";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { InlineAlert } from "../components/ui/InlineAlert";
@@ -19,7 +20,24 @@ import { SettingsCard } from "./workspace/SettingsCard";
 const TABS = ["keys", "guardrails", "providers", "team", "settings"] as const;
 type TabId = (typeof TABS)[number];
 
+const TAB_MEMORY = "workspace-tab";
+
+/** The tab is in the address (?tab=), so a plain click on "Workspace" in the menu would land on Keys. This opens the
+ *  tab the person was last on, the first time the page opens without one. A link with its own ?tab= is left alone. */
 export function Workspace() {
+  const [params] = useSearchParams();
+  const settled = useRef(false);
+  if (!settled.current) {
+    const saved = readRemembered(TAB_MEMORY);
+    if (!params.has("tab") && saved !== "keys" && TABS.some((t) => t === saved)) {
+      return <Navigate to={{ search: `?tab=${saved}` }} replace />;
+    }
+    settled.current = true;
+  }
+  return <WorkspacePage />;
+}
+
+function WorkspacePage() {
   const { isWorkspaceAdmin, loading } = useAuth();
   const [params, setParams] = useSearchParams();
   const [ws, setWs] = useState<WorkspaceDetail | null>(null);
@@ -35,6 +53,7 @@ export function Workspace() {
   const asked = params.get("tab");
   const tab: TabId = TABS.find((t) => t === asked) ?? "keys";
   const setTab = (next: TabId) => setParams(next === "keys" ? {} : { tab: next });
+  useEffect(() => writeRemembered(TAB_MEMORY, tab), [tab]);
 
   const refresh = useCallback(() => {
     setError(null);
