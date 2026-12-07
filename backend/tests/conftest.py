@@ -132,6 +132,8 @@ def _last_text(json_body: dict) -> str:
             for block in content:
                 if isinstance(block, dict) and block.get("type") == "text":
                     return block.get("text", "")
+                if isinstance(block, dict) and "text" in block:  # a Bedrock Converse content block
+                    return block["text"]
     inp = json_body.get("input")
     if isinstance(inp, str):
         return inp
@@ -184,6 +186,12 @@ def mock_provider(monkeypatch):
         calls.append((url, headers, json_body))
         text = f"reply to: {_last_text(json_body)}"
         n = len(calls)  # every real provider response has a unique id; so must ours
+        if "bedrock-runtime" in url:  # Bedrock Converse
+            return {
+                "output": {"message": {"role": "assistant", "content": [{"text": text}]}},
+                "stopReason": "end_turn",
+                "usage": {"inputTokens": 5, "outputTokens": 7, "totalTokens": 12},
+            }
         if "anthropic.com" in url:
             return {
                 "id": f"msg_test_{n}",

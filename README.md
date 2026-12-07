@@ -102,7 +102,7 @@ client.models.generate_content(model="gemini-3.8-flash", contents="hi")
 client = OpenAI()
 client.chat.completions.create(model="openrouter/anthropic/claude-sonnet-5.5", messages=[{"role": "user", "content": "hi"}])
 
-# Amazon Bedrock: the OpenAI client with a "bedrock/" model name (text chat; the reply streams as one piece)
+# Amazon Bedrock: the OpenAI client with a "bedrock/" model name (text and base64 images; no tools yet)
 client.chat.completions.create(model="bedrock/global.anthropic.claude-sonnet-5-5", messages=[{"role": "user", "content": "hi"}])
 ```
 

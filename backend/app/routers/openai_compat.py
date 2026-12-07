@@ -14,6 +14,9 @@ the real API almost verbatim via app.adapters.openai_adapter — tools,
 tool_choice, response_format, multi-turn messages, multimodal content parts
 are all preserved, nothing is silently dropped.
 
+For provider bedrock: the body is translated to Bedrock's Converse API and back (app.adapters.bedrock_adapter),
+with multi-turn history, a system prompt and base64 images; what it cannot carry is a 422, not a silent drop.
+
 For provider in {anthropic, gemini}: kept as the original cross-provider
 translation (every message flattened to one prompt string) for backward
 compatibility with existing clients/tests. Use the provider's own native
@@ -36,7 +39,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from app import content_capture, idempotency, providers
-from app.adapters import openai_adapter
+from app.adapters import bedrock_adapter, openai_adapter
 from app.db import get_db
 from app.gateway import (
     CompletionResult,
@@ -58,7 +61,7 @@ from app.security import require_virtual_key
 
 router = APIRouter(prefix="/v1", tags=["openai-compatible"])
 
-_NATIVE_ADAPTER_PROVIDERS = ("openai", "openrouter")  # full-fidelity via openai_adapter
+_NATIVE_ADAPTER_PROVIDERS = ("openai", "openrouter", "bedrock")  # full-fidelity: openai_adapter, or bedrock_adapter (Converse)
 _SSE_PROVIDERS = ("openai", "gemini", "openrouter")  # legacy-path providers with real SSE
 
 
@@ -104,6 +107,8 @@ def chat_completions(
 
     if provider in _NATIVE_ADAPTER_PROVIDERS:
         native_body = {**body, "model": model}  # strip the "<provider>/" prefix before forwarding
+        if provider == "bedrock":
+            bedrock_adapter.to_converse(native_body)  # a 422 for anything Bedrock cannot carry, before any governance work
         if not stream:
             idem = idempotency.begin(
                 db, vk, header=idempotency_key,
@@ -120,7 +125,11 @@ def chat_completions(
                 vk,
                 provider,
                 model,
-                call_fn=lambda b, k: openai_adapter.call_chat(provider, b, k),
+                call_fn=(
+                    (lambda b, k: bedrock_adapter.call(model, b, k))
+                    if provider == "bedrock"
+                    else (lambda b, k: openai_adapter.call_chat(provider, b, k))
+                ),
                 extract_usage_fn=openai_adapter.extract_chat_usage,
                 text_preview_fn=openai_adapter.chat_text_preview,
                 prompt_preview=openai_adapter.prompt_preview(native_body),
@@ -148,7 +157,11 @@ def chat_completions(
                 provider,
                 model,
                 openai_adapter.prompt_preview(native_body),
-                stream_fn=lambda b, k: openai_adapter.stream_chat(provider, b, k),
+                stream_fn=(
+                    (lambda b, k: bedrock_adapter.stream(model, b, k))
+                    if provider == "bedrock"
+                    else (lambda b, k: openai_adapter.stream_chat(provider, b, k))
+                ),
                 accumulator_cls=openai_adapter.ChatStreamUsageAccumulator,
                 api_key=live_key,
                 body=native_body,
