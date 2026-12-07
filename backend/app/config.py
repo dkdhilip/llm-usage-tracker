@@ -36,8 +36,9 @@ class Settings(BaseSettings):
 
     # ---- live mode: a workspace attaches its own provider key(s) + a monthly cap per provider ----
     ALLOW_LIVE_KEYS: bool = True
-    # Default monthly live-spend cap for a provider whose key has no explicit cap.
-    LIVE_CAP_DEFAULT_USD: float = 5.0
+    # Default monthly live-spend cap for a provider whose key has no explicit cap. Unset (the default) means no limit:
+    # a provider is capped only when an admin sets a cap for it (or an operator sets this).
+    LIVE_CAP_DEFAULT_USD: float | None = None
 
     # ---- provider-credential encryption ----
     # A urlsafe-base64 32-byte Fernet key. REQUIRED when ENVIRONMENT is deployed

@@ -75,7 +75,7 @@ def test_allow_live_gated_on_the_keys_own_providers(admin_client):
 
 
 def test_provider_cap_set_and_clear(admin_client):
-    assert admin_client.get("/api/account").json()["live_cap_default_usd"] == 5.0
+    assert admin_client.get("/api/account").json()["live_cap_default_usd"] is None  # no default limit
     assert _prov(admin_client, "openai")["monthly_cap_usd"] is None
 
     # can't cap a provider with no key
@@ -146,6 +146,54 @@ def test_live_spend_cap_is_per_provider(admin_client, mock_provider):
         json={"provider": "anthropic", "model": "claude-3-5-haiku", "prompt": "hi"},
         headers=hdr,
     ).status_code == 200
+
+
+def _spend_openrouter(admin_client, amount):
+    admin_client.put(
+        "/api/workspace/providers/openrouter/key", json={"api_key": "sk-or-v1-teamkey"}
+    )
+    k = _mk_key(admin_client, allowed_providers=["openrouter"], allow_live=True)
+
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import UsageLog, VirtualKey
+
+    with SessionLocal() as db:
+        kid = db.scalar(select(VirtualKey.id).where(VirtualKey.key_prefix == k["key_prefix"]))
+        db.add(
+            UsageLog(
+                key_id=kid, request_id="nocap-1", provider="openrouter", model="m",
+                prompt_tokens=1, completion_tokens=1, total_tokens=2, cost=amount,
+                cost_source="provider", simulated=False, mode="live", latency_ms=1,
+                status="success", ts=_dt.datetime.now(_dt.UTC),
+            )
+        )
+        db.commit()
+    return {"Authorization": f"Bearer {k['key']}"}
+
+
+def _chat(admin_client, hdr):
+    return admin_client.post(
+        "/v1/proxy/chat",
+        json={"provider": "openrouter", "model": "meta-llama/llama-3.3-70b-instruct", "prompt": "hi"},
+        headers=hdr,
+    )
+
+
+def test_no_cap_set_means_no_limit(admin_client, mock_provider):
+    hdr = _spend_openrouter(admin_client, 100000)  # far past any old $5 default
+    assert _prov(admin_client, "openrouter")["monthly_cap_usd"] is None
+    assert _chat(admin_client, hdr).status_code == 200
+
+
+def test_a_default_set_by_the_server_still_applies(admin_client, mock_provider, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "LIVE_CAP_DEFAULT_USD", 5.0)
+    hdr = _spend_openrouter(admin_client, 6)
+    r = _chat(admin_client, hdr)
+    assert r.status_code == 402 and r.json()["detail"]["type"] == "live_cap_exceeded"
 
 
 def test_clear_provider_key(admin_client):

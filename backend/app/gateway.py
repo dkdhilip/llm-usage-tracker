@@ -288,16 +288,19 @@ def live_spend_this_month(db: Session, workspace_id: int, provider: str) -> floa
     return float(val or 0)
 
 
-def provider_cap(db: Session, workspace_id: int, provider: str) -> float:
-    """The workspace's monthly live-spend cap for one provider (its own value, or
-    the LIVE_CAP_DEFAULT_USD fallback)."""
+def provider_cap(db: Session, workspace_id: int, provider: str) -> float | None:
+    """The workspace's monthly live-spend cap for one provider: its own value, else the LIVE_CAP_DEFAULT_USD
+    fallback, else None (no limit)."""
     row = db.scalar(
         select(ProviderCredential.monthly_cap_usd).where(
             ProviderCredential.workspace_id == workspace_id,
             ProviderCredential.provider == provider,
         )
     )
-    return float(row) if row is not None else float(settings.LIVE_CAP_DEFAULT_USD)
+    if row is not None:
+        return float(row)
+    default = settings.LIVE_CAP_DEFAULT_USD
+    return float(default) if default is not None else None
 
 
 def enforce_workspace_cap(db: Session, vk: VirtualKey, provider: str) -> None:
@@ -305,6 +308,8 @@ def enforce_workspace_cap(db: Session, vk: VirtualKey, provider: str) -> None:
     if not vk.allow_live:
         return
     cap = provider_cap(db, vk.workspace_id, provider)
+    if cap is None:  # no cap set anywhere: no limit
+        return
     spent = live_spend_this_month(db, vk.workspace_id, provider)
     if spent >= cap:
         raise HTTPException(

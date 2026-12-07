@@ -21,7 +21,7 @@
 | `PLAYGROUND_REQUESTS_PER_HOUR` | `120` | Per-workspace proxy rate limit (Redis-backed, atomic). |
 | `MAX_MODEL_PRICING_PER_WORKSPACE` | `100` | Cap on a workspace's own model-pricing override entries. |
 | `ALLOW_LIVE_KEYS` | `true` | Let a Workspace Admin attach the workspace's own provider key. |
-| `LIVE_CAP_DEFAULT_USD` | `5` | Default monthly live-spend cap for a provider with no explicit cap. Any non-negative per-provider value, no ceiling. |
+| `LIVE_CAP_DEFAULT_USD` | unset (no limit) | Optional default monthly live-spend cap for a provider with no explicit cap. Unset means a provider is capped only when an admin sets a cap for it. Any non-negative per-provider value, no ceiling. |
 | `CORS_ORIGINS` | `""` | Comma-separated origins; local dev only. |
 | `GATEWAY_PUBLIC_URL` | `https://llm-usage-tracker-97q0.onrender.com` | The hosted gateway **root** shown in the dashboard's "Connect your app" guide (`GET /api/integration`) — the one place this URL is configured. A trailing `/v1` is tolerated. |
 | `GATEWAY_LOCAL_URL` | `http://127.0.0.1:8000` | The local gateway root offered in the same guide. |

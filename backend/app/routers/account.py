@@ -27,7 +27,9 @@ def get_account(
     return AccountOut(
         username=user.username,
         workspace=ws,
-        live_cap_default_usd=float(settings.LIVE_CAP_DEFAULT_USD),
+        live_cap_default_usd=(
+            float(settings.LIVE_CAP_DEFAULT_USD) if settings.LIVE_CAP_DEFAULT_USD is not None else None
+        ),
     )
 
 

@@ -78,7 +78,7 @@ class ProviderKeyBody(BaseModel):
 
 
 class ProviderCapBody(BaseModel):
-    monthly_cap_usd: float | None = Field(default=None, ge=0)  # null => the default
+    monthly_cap_usd: float | None = Field(default=None, ge=0)  # null => the default (no limit unless the server sets one)
 
 
 # ---- views ----
