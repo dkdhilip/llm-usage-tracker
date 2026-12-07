@@ -2,7 +2,7 @@
 
 A **multi-tenant LLM gateway**: each organization gets an isolated **Workspace**, issues virtual
 API keys with per-provider access control, sends requests through the proxy, and tracks token
-usage and cost on a dashboard. OpenAI · Anthropic · Google Gemini · OpenRouter.
+usage and cost on a dashboard. OpenAI · Anthropic · Google Gemini · OpenRouter · Amazon Bedrock.
 
 ## What it does
 
@@ -16,7 +16,7 @@ usage and cost on a dashboard. OpenAI · Anthropic · Google Gemini · OpenRoute
   Anthropic Messages, the OpenAI Responses API, Gemini `generateContent`, embeddings, images and audio, so the
   official SDKs work by changing only the `base_url`.
 - **Usage and cost.** Tokens, latency and cost per request, by provider, model and key. OpenRouter reports its
-  actual charge; OpenAI, Anthropic and Gemini are estimated from a maintained price table, and a model without a
+  actual charge; OpenAI, Anthropic, Gemini and Amazon Bedrock are estimated from a maintained price table, and a model without a
   price is recorded as "unknown", never a guessed number.
 - **Opt-in logging.** Prompt/response and image logging is off by default, chosen per key, encrypted at rest and
   deleted after 30 days. Only workspace admins can read it.
@@ -70,6 +70,7 @@ the request go to `/v1/v1/...`, which does not exist.
 | Anthropic | `anthropic` | `https://llm-usage-tracker-97q0.onrender.com` (no `/v1`) | `claude-sonnet-5-5` |
 | Google Gemini | `google-genai` | `https://llm-usage-tracker-97q0.onrender.com` (no `/v1`) | `gemini-3.8-flash` |
 | OpenRouter | `openai` (same client) | `https://llm-usage-tracker-97q0.onrender.com/v1` | `openrouter/<vendor>/<model>` |
+| Amazon Bedrock | `openai` (same client) | `https://llm-usage-tracker-97q0.onrender.com/v1` | `bedrock/<model-or-profile-id>` |
 
 The model names are **only examples**: use any model your virtual key allows (`GET /api/models` lists the models
 the gateway knows prices for).
@@ -100,6 +101,9 @@ client.models.generate_content(model="gemini-3.8-flash", contents="hi")
 # OpenRouter: the OpenAI client again, with an "openrouter/" model name
 client = OpenAI()
 client.chat.completions.create(model="openrouter/anthropic/claude-sonnet-5.5", messages=[{"role": "user", "content": "hi"}])
+
+# Amazon Bedrock: the OpenAI client with a "bedrock/" model name (text chat; the reply streams as one piece)
+client.chat.completions.create(model="bedrock/global.anthropic.claude-sonnet-5-5", messages=[{"role": "user", "content": "hi"}])
 ```
 
 Things to know:

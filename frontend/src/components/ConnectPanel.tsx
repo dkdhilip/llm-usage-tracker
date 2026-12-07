@@ -6,6 +6,7 @@ import {
   type IntegrationProviderId,
   type IntegrationTarget,
 } from "../lib/api";
+import { providerName } from "../lib/format";
 import { IntegrationGuide, type GuideKey } from "./IntegrationGuide";
 import { buttonClass } from "./ui/Button";
 import { InlineAlert } from "./ui/InlineAlert";
@@ -21,12 +22,12 @@ export function envLines(p: IntegrationProvider): string[] {
     .filter((l) => l && !l.startsWith("#") && l.includes("="));
 }
 
-/** Which of the three guide entries a key needs. OpenRouter is reached through the OpenAI client, so a key that
- *  allows it shows the OpenAI lines (plus a note about the `openrouter/` model prefix). */
+/** Which of the three guide entries a key needs. OpenRouter and Amazon Bedrock are reached through the OpenAI client,
+ *  so a key that allows either shows the OpenAI lines (plus a note about the `openrouter/` or `bedrock/` model prefix). */
 export function providersFor(allowed: string[] | undefined): IntegrationProviderId[] {
   if (!allowed) return ORDER;
   const need = new Set<IntegrationProviderId>();
-  if (allowed.includes("openai") || allowed.includes("openrouter")) need.add("openai");
+  if (allowed.includes("openai") || allowed.includes("openrouter") || allowed.includes("bedrock")) need.add("openai");
   if (allowed.includes("anthropic")) need.add("anthropic");
   if (allowed.includes("gemini")) need.add("gemini");
   return ORDER.filter((id) => need.has(id));
@@ -89,7 +90,15 @@ export function ConnectPanel({
   }
 
   const shown = providersFor(keyInfo?.allowed_providers);
-  const viaOpenRouter = !!keyInfo?.allowed_providers.includes("openrouter");
+  const allowedProviders = keyInfo?.allowed_providers ?? [];
+  const viaOpenRouter = allowedProviders.includes("openrouter");
+  const viaBedrock = allowedProviders.includes("bedrock");
+  // the providers this one OpenAI-client block serves: "OpenAI and OpenRouter", "OpenRouter, Amazon Bedrock and OpenAI"
+  const openaiBlockNames = ["openai", "openrouter", "bedrock"].filter((x) => allowedProviders.includes(x)).map(providerName);
+  const openaiBlockLabel =
+    openaiBlockNames.length === 1
+      ? `${openaiBlockNames[0]} (through the OpenAI client)`
+      : `${openaiBlockNames.slice(0, -1).join(", ")} and ${openaiBlockNames[openaiBlockNames.length - 1]}`;
 
   return (
     <section aria-label="Connect your app" className="space-y-3" data-testid="connect-summary">
@@ -124,11 +133,7 @@ export function ConnectPanel({
           <div key={id} data-testid={`connect-${id}`}>
             <div className="mb-1 flex items-center justify-between">
               <span className="text-xs font-medium text-fg-muted">
-                {id === "openai" && viaOpenRouter && keyInfo?.allowed_providers.includes("openai") === false
-                  ? "OpenRouter (through the OpenAI client)"
-                  : id === "openai" && viaOpenRouter
-                    ? "OpenAI and OpenRouter"
-                    : p.label}
+                {id === "openai" && (viaOpenRouter || viaBedrock) ? openaiBlockLabel : p.label}
               </span>
               <CopyButton text={text} />
             </div>
@@ -138,6 +143,13 @@ export function ConnectPanel({
             {id === "openai" && viaOpenRouter && (
               <p className="mt-1 text-xs text-fg-muted">
                 For OpenRouter, use model names like <code className="font-mono">openrouter/&lt;vendor&gt;/&lt;model&gt;</code>.
+              </p>
+            )}
+            {id === "openai" && viaBedrock && (
+              <p className="mt-1 text-xs text-fg-muted">
+                For Amazon Bedrock, use model names like{" "}
+                <code className="font-mono">bedrock/global.anthropic.claude-sonnet-5-5</code> (the Bedrock model or
+                inference-profile ID after <code className="font-mono">bedrock/</code>).
               </p>
             )}
           </div>

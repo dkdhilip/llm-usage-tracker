@@ -80,6 +80,24 @@ describe("ConnectPanel", () => {
     expect(screen.getAllByTestId(/^connect-(openai|anthropic|gemini)$/)).toHaveLength(1);
   });
 
+  it("serves Amazon Bedrock through the OpenAI client and explains the model prefix", async () => {
+    render(<ConnectPanel keyInfo={key(["bedrock"])} configuredProviders={[]} />);
+    const box = await screen.findByTestId("connect-openai");
+    expect(within(box).getByText("Amazon Bedrock (through the OpenAI client)")).toBeTruthy();
+    expect(box.textContent).toContain("OPENAI_BASE_URL=https://gw.example.com/v1");
+    expect(box.textContent).toContain("bedrock/global.anthropic.claude-sonnet-5-5");
+    expect(box.textContent).not.toMatch(/openrouter\//); // no OpenRouter note for a key that cannot use it
+  });
+
+  it("names every provider that one OpenAI-client block serves", async () => {
+    render(<ConnectPanel keyInfo={key(["openai", "openrouter", "bedrock"])} configuredProviders={[]} />);
+    const box = await screen.findByTestId("connect-openai");
+    expect(within(box).getByText("OpenAI, OpenRouter and Amazon Bedrock")).toBeTruthy();
+    expect(box.textContent).toMatch(/openrouter\/<vendor>\/<model>/);
+    expect(box.textContent).toContain("bedrock/global.anthropic");
+    expect(screen.getAllByTestId(/^connect-(openai|anthropic|gemini)$/)).toHaveLength(1);
+  });
+
   it("switches between the hosted and the local gateway", async () => {
     const user = userEvent.setup();
     render(<ConnectPanel keyInfo={key(["openai", "anthropic"])} configuredProviders={[]} />);

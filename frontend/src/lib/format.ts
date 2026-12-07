@@ -3,6 +3,7 @@ const PROVIDER_NAMES: Record<string, string> = {
   anthropic: "Anthropic",
   gemini: "Gemini",
   openrouter: "OpenRouter",
+  bedrock: "Amazon Bedrock",
 };
 
 /** A provider id as people write it: "openai" -> "OpenAI", "openrouter" -> "OpenRouter". */

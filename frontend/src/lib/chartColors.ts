@@ -7,9 +7,10 @@ export const PROVIDER_COLORS: Record<string, string> = {
   anthropic: "#d55e00", // vermillion
   gemini: "#0072b2", // blue
   openrouter: "#cc79a7", // reddish purple
+  bedrock: "#9a6700", // dark amber (4.9:1 on white)
 };
 
-// For any other provider: a stable pick from these, chosen to stay apart from the four above and from each other.
+// For any other provider: a stable pick from these, chosen to stay apart from the five above and from each other.
 const FALLBACK = ["#7b61d9", "#c23b5a", "#8a8a96", "#a67c00"];
 
 /** The colour for a provider: its fixed brand-ish colour, or a stable pick from the fallback list. */

@@ -9,18 +9,20 @@ configured provider key, gets an error, not a simulated response."""
 import json
 import time
 from collections.abc import Iterator
+from urllib.parse import quote
 
 import httpx
 
 from app.config import settings
 
-SUPPORTED = ("openai", "anthropic", "gemini", "openrouter")
+SUPPORTED = ("openai", "anthropic", "gemini", "openrouter", "bedrock")
 
 ENV_VARS = {
     "openai": "OPENAI_API_KEY",
     "anthropic": "ANTHROPIC_API_KEY",
     "openrouter": "OPENROUTER_API_KEY",
     "gemini": "GEMINI_API_KEY",
+    "bedrock": "BEDROCK_API_KEY",
 }
 
 # Gemini is reached through Google's OpenAI-compatible surface, so it shares the
@@ -40,6 +42,22 @@ _CHAT_URLS = {
     "openrouter": "https://openrouter.ai/api/v1/chat/completions",
     "gemini": f"{_GEMINI_BASE}/chat/completions",
 }
+
+
+# Amazon Bedrock is regional and addresses the model in the URL, so its URLs are built per call from
+# BEDROCK_REGION. A Bedrock API key is a bearer token, so the usual `Authorization: Bearer` header applies.
+def bedrock_converse_url(model: str) -> str:
+    """The Converse endpoint for one model id (or inference-profile id / ARN, which may hold ':' and '/')."""
+    region = settings.BEDROCK_REGION.strip() or "us-east-1"
+    return f"https://bedrock-runtime.{region}.amazonaws.com/model/{quote(model, safe='')}/converse"
+
+
+def _liveness_url(provider: str) -> str:
+    if provider == "bedrock":
+        # the control-plane model list: a cheap read that fails without a valid key and costs nothing
+        region = settings.BEDROCK_REGION.strip() or "us-east-1"
+        return f"https://bedrock.{region}.amazonaws.com/foundation-models"
+    return _LIVENESS_URLS[provider]
 
 # provider -> (valid: bool, checked_at: epoch seconds)
 _cache: dict[str, tuple[bool, float]] = {}
@@ -166,7 +184,7 @@ def check_key(provider: str, api_key: str) -> bool:
         return False
     try:
         resp = get_client().get(
-            _LIVENESS_URLS[provider], headers=_auth_headers(provider, api_key), timeout=8.0
+            _liveness_url(provider), headers=_auth_headers(provider, api_key), timeout=8.0
         )
         return resp.status_code == 200
     except Exception:
@@ -185,7 +203,7 @@ def check_liveness(provider: str, *, force: bool = False) -> bool:
     valid = False
     try:
         resp = get_client().get(
-            _LIVENESS_URLS[provider], headers=_auth_headers(provider), timeout=8.0
+            _liveness_url(provider), headers=_auth_headers(provider), timeout=8.0
         )
         valid = resp.status_code == 200
     except Exception:
@@ -315,6 +333,26 @@ def call_provider(
             int(usage.get("input_tokens", 0)),
             int(usage.get("output_tokens", 0)),
             None,  # Anthropic returns no per-request cost
+        )
+
+    if provider == "bedrock":
+        # Bedrock's Converse API: one shape for every model family on Bedrock (Claude, Nova, Llama, ...).
+        data = send_request(
+            bedrock_converse_url(model),
+            headers,
+            {
+                "messages": [{"role": "user", "content": [{"text": prompt}]}],
+                "inferenceConfig": {"maxTokens": 1024},
+            },
+        )
+        blocks = ((data.get("output") or {}).get("message") or {}).get("content") or []
+        text = "".join(b.get("text", "") for b in blocks if isinstance(b, dict))
+        usage = data.get("usage") or {}
+        return (
+            text,
+            int(usage.get("inputTokens", 0)),
+            int(usage.get("outputTokens", 0)),
+            None,  # Converse returns token counts, never a per-request charge
         )
 
     # openai, gemini and openrouter share the OpenAI chat-completions shape

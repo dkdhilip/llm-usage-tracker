@@ -18,6 +18,7 @@ os.environ["OPENAI_API_KEY"] = ""
 os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["OPENROUTER_API_KEY"] = ""
 os.environ["GEMINI_API_KEY"] = ""
+os.environ["BEDROCK_API_KEY"] = ""
 
 _TEST_DB = os.environ.get(
     "TEST_DATABASE_URL",
