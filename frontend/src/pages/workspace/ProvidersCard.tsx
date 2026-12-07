@@ -46,7 +46,7 @@ export function ProviderRow({
   const warn = !over && pct >= 80;
 
   return (
-    <li className="space-y-3 py-4 first:pt-0 last:pb-0">
+    <li className="min-w-0 space-y-3 rounded-lg border border-line p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium text-fg">{name}</span>
         {p.source === "env" && <Badge>set via server env</Badge>}
@@ -184,7 +184,7 @@ export function ProvidersCard({
         Attach the workspace's own OpenAI / Anthropic / Gemini / OpenRouter key and set a monthly cap. Virtual keys for a
         configured provider hit the real provider on this key, up to its cap. Only the last 4 digits are shown back.
       </p>
-      <ul className="divide-y divide-line">
+      <ul className="grid gap-3 md:grid-cols-2">
         {providers.map((p) => (
           <ProviderRow key={p.provider} p={p} defaultCap={defaultCap} onChange={onChange} />
         ))}
