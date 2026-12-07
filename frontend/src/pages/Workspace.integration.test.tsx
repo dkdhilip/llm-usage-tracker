@@ -127,6 +127,19 @@ describe("Workspace → Connect your app", () => {
     expect(ok(/Gemini is enabled/)).toBe("false");
   });
 
+  it("scrolls the new key into view, and the button is usable again afterwards", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Create key" })); // opens the drawer
+    await user.type(await screen.findByPlaceholderText(/Label — e\.g\./), "dev-key");
+    await user.click(screen.getByRole("button", { name: "Create key" }));
+    await screen.findByText(SECRET);
+    await waitFor(() => expect(scroll.mock.contexts.some((el) => (el as HTMLElement).contains(screen.getByText(SECRET)))).toBe(true));
+    expect(screen.getByRole("button", { name: "Create key" })).not.toHaveAttribute("aria-busy", "true"); // done again
+    scroll.mockRestore();
+  });
+
   it("shows the guide right under a newly created key — and the secret appears ONLY in the one-time box", async () => {
     const user = userEvent.setup();
     renderPage();
