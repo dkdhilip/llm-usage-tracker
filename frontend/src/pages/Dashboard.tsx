@@ -9,7 +9,8 @@ import {
 } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { keyOptions, type KeyOption } from "../lib/keyOptions";
-import { defaultFilters, describeRange, previousQuery, toQuery, type Filters } from "../lib/filters";
+import { readRemembered, writeRemembered } from "../lib/remembered";
+import { describeRange, filtersFrom, previousQuery, toQuery, type Filters } from "../lib/filters";
 import { num } from "../lib/format";
 import { FilterBar } from "../components/FilterBar";
 import { Button } from "../components/ui/Button";
@@ -23,9 +24,12 @@ import { UsageByProviderChart } from "../components/UsageByProviderChart";
 import { UsageByModelChart } from "../components/UsageByModelChart";
 import { KeyUsageTable } from "../components/KeyUsageTable";
 
+const FILTERS_MEMORY = "dashboard-filters";
+
 export function Dashboard() {
   const { isWorkspaceAdmin, workspace } = useAuth();
-  const [filters, setFilters] = useState<Filters>(defaultFilters);
+  const [filters, setFilters] = useState<Filters>(() => filtersFrom(readRemembered(FILTERS_MEMORY)));
+  useEffect(() => writeRemembered(FILTERS_MEMORY, filters), [filters]);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   // the period just before, for the "up / down vs previous" lines (optional: the page works without it)

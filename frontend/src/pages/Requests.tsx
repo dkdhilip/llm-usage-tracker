@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api, type KeyRow, type ModelInfo, type RequestContent, type RequestRow } from "../lib/api";
 import { cn } from "../lib/cn";
+import { readRemembered, writeRemembered } from "../lib/remembered";
 import { PHONE_QUERY, SPLIT_QUERY, useMediaQuery } from "../lib/useMediaQuery";
 import { Button } from "../components/ui/Button";
 import { InlineAlert } from "../components/ui/InlineAlert";
@@ -17,7 +18,24 @@ const OPEN_PARAM = "r";
 
 const rowEl = (id: number | string) => document.querySelector<HTMLElement>(`[data-request-row="${id}"]`);
 
+const FILTERS_MEMORY = "requests-filters";
+
+/** The filters live in the address (?provider=…), so a plain click on "Requests" in the menu would drop them. This
+ *  puts back the ones the person last had, the first time the page opens without any. A link that comes with its own
+ *  (the bell's "view blocked requests") or with a request open is left as it is. */
 export function Requests() {
+  const [params] = useSearchParams();
+  const settled = useRef(false);
+  if (!settled.current) {
+    const saved = readRemembered(FILTERS_MEMORY);
+    const bare = !FILTER_KEYS.some((k) => params.has(k)) && !params.has(OPEN_PARAM);
+    if (bare && typeof saved === "string" && saved !== "") return <Navigate to={{ search: saved }} replace />;
+    settled.current = true;
+  }
+  return <RequestsPage />;
+}
+
+function RequestsPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const split = useMediaQuery(SPLIT_QUERY, true); // list and inspector side by side
@@ -47,6 +65,13 @@ export function Requests() {
   const get = (k: string) => params.get(k) ?? "";
   const filterKey = FILTER_KEYS.flatMap((k) => (params.get(k) != null ? [`${k}=${params.get(k)}`] : [])).join("&");
   const hasFilters = filterKey !== "";
+  useEffect(() => {
+    const next = new URLSearchParams();
+    for (const k of FILTER_KEYS) if (params.get(k) != null) next.set(k, params.get(k)!);
+    writeRemembered(FILTERS_MEMORY, next.toString() || undefined);
+    // keyed on the filters, not on params: opening a request (?r=) must not change what is remembered
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterKey]);
 
   const setFilter = useCallback(
     (key: string, value: string) => {

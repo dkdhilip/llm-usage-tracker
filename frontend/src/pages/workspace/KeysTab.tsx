@@ -13,12 +13,16 @@ import { CreateKeyForm } from "./CreateKeyForm";
 import { KeysTable, type KeyActions } from "./KeysTable";
 
 const REMEMBER = "showRevokedKeys";
+const REMEMBER_DELETED = "showDeletedKeys";
 
 /** Revoked keys are tucked away by default (nothing is deleted: their usage history stays in the dashboard). The
  *  choice to show them is remembered in this browser. */
 function initialStatuses(): KeyStatus[] {
   try {
-    return localStorage.getItem(REMEMBER) === "1" ? ["active", "revoked"] : DEFAULT_KEY_STATUSES;
+    const shown: KeyStatus[] = ["active"];
+    if (localStorage.getItem(REMEMBER) === "1") shown.push("revoked");
+    if (localStorage.getItem(REMEMBER_DELETED) === "1") shown.push("deleted");
+    return shown.length === 1 ? DEFAULT_KEY_STATUSES : shown;
   } catch {
     return DEFAULT_KEY_STATUSES; // storage blocked
   }
@@ -92,6 +96,7 @@ export function KeysTab({
     setStatuses(next);
     try {
       localStorage.setItem(REMEMBER, next.includes("revoked") ? "1" : "0");
+      localStorage.setItem(REMEMBER_DELETED, next.includes("deleted") ? "1" : "0");
     } catch {
       /* storage blocked */
     }

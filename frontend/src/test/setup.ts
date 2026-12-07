@@ -18,3 +18,13 @@ vi.mock("@radix-ui/react-popover", () => import("./popoverMock"));
 
 // The same goes for the menu of actions (a key's "⋯" menu).
 vi.mock("@radix-ui/react-dropdown-menu", () => import("./dropdownMock"));
+
+// Filters are remembered in sessionStorage between pages (src/lib/remembered.ts): start every test with none.
+import { beforeEach } from "vitest";
+beforeEach(() => {
+  try {
+    sessionStorage.clear();
+  } catch {
+    /* storage blocked */
+  }
+});

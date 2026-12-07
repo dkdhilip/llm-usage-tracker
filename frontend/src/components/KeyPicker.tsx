@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { DEFAULT_KEY_STATUSES, type KeyOption, type KeyStatus } from "../lib/keyOptions";
+import { DEFAULT_KEY_STATUSES, isKeyStatusList, type KeyOption, type KeyStatus } from "../lib/keyOptions";
+import { useRemembered } from "../lib/remembered";
 import { KeyStatusFilter } from "./KeyStatusFilter";
 import { Combobox } from "./ui/Combobox";
 
@@ -17,7 +17,7 @@ export function KeyPicker({
   onChange: (keyId: string) => void;
   className?: string;
 }) {
-  const [statuses, setStatuses] = useState<KeyStatus[]>(DEFAULT_KEY_STATUSES);
+  const [statuses, setStatuses] = useRemembered<KeyStatus[]>("key-picker-statuses", DEFAULT_KEY_STATUSES, isKeyStatusList);
   const options = keys
     .filter((k) => statuses.includes(k.status) || String(k.key_id) === value)
     .map((k) => ({ value: String(k.key_id), label: k.label, hint: k.status !== "active" ? k.status : undefined }));

@@ -1,3 +1,4 @@
+import { clearRemembered } from "./remembered";
 import {
   createContext,
   useCallback,
@@ -86,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api.logout();
+    clearRemembered(); // the next person to sign in starts with no filters
     setUser(null);
     setSessionExpired(false);
   }, []);
