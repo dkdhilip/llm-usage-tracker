@@ -249,7 +249,7 @@ def mock_provider(monkeypatch):
                 "embeddings": [{"values": [0.1, 0.2, 0.3]} for _ in range(n_reqs)],
                 "usageMetadata": {"promptTokenCount": 5 * n_reqs},
             }
-        if "generativelanguage.googleapis.com" in url:
+        if "generativelanguage.googleapis.com" in url and "/openai/" not in url:
             return {
                 "candidates": [
                     {
@@ -315,7 +315,7 @@ def mock_provider(monkeypatch):
             )
             yield ""
             yield "data: [DONE]"
-        elif "generativelanguage.googleapis.com" in url:
+        elif "generativelanguage.googleapis.com" in url and "/openai/" not in url:
             yield "data: " + json.dumps(
                 {
                     "candidates": [

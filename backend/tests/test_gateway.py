@@ -143,9 +143,8 @@ def test_openai_compat_shape(client, make_live_key, mock_provider):
     assert mock_provider[0][2]["model"] == OR_MODEL
 
 
-def test_openai_compat_legacy_translation_still_works(client, make_live_key, mock_provider):
-    # anthropic/gemini stay on the pre-Phase-1 cross-provider translation path
-    # (flattened prompt, gateway-fabricated envelope) for backward compatibility.
+def test_openai_compat_gemini_is_forwarded_to_its_compatible_endpoint(client, make_live_key, mock_provider):
+    # gemini goes to Google's OpenAI-compatible endpoint with the body as sent (no flattening, no gateway envelope)
     k = make_live_key(allowed_providers=["gemini"], default_provider="gemini")
     j = client.post(
         "/v1/chat/completions",
@@ -158,7 +157,10 @@ def test_openai_compat_legacy_translation_still_works(client, make_live_key, moc
     assert j["object"] == "chat.completion"
     assert j["choices"][0]["message"]["role"] == "assistant"
     assert set(j["usage"]) == {"prompt_tokens", "completion_tokens", "total_tokens"}
-    assert "cost" in j["x_gateway"] and "mode" not in j["x_gateway"]
+    assert "x_gateway" not in j  # the provider's own response, untouched
+    url, _headers, sent = mock_provider[0]
+    assert url == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    assert sent["model"] == "gemini-2.5-flash"  # the "gemini/" prefix is stripped
 
 
 def test_openai_compat_stream_terminates(client, make_live_key, mock_provider):

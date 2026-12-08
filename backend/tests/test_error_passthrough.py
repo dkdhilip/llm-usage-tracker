@@ -112,11 +112,13 @@ def test_proxy_chat_real_upstream_status_code_not_blanket_502(client, make_live_
     assert detail["type"] == "upstream_error" and detail["code"] == "429"
 
 
-def test_legacy_chat_completions_translation_real_upstream_status_code(client, make_live_key, monkeypatch):
-    def boom(provider, model, prompt, api_key=None):
-        raise _upstream_error(400, b'{"type":"error","error":{"message":"bad request"}}')
+def test_anthropic_chat_completions_relays_the_real_upstream_status_and_body(client, make_live_key, monkeypatch):
+    provider_body = b'{"type":"error","error":{"message":"bad request"}}'
 
-    monkeypatch.setattr("app.providers.call_provider", boom)
+    def boom(*a, **kw):
+        raise _upstream_error(400, provider_body)
+
+    monkeypatch.setattr("app.providers.send_request", boom)
     k = make_live_key(allowed_providers=["anthropic"], default_provider="anthropic")
     r = client.post(
         "/v1/chat/completions",
@@ -124,7 +126,7 @@ def test_legacy_chat_completions_translation_real_upstream_status_code(client, m
         headers={"Authorization": f"Bearer {k['key']}"},
     )
     assert r.status_code == 400
-    assert r.json()["detail"]["code"] == "400"
+    assert r.content == provider_body  # the provider's own answer, not a gateway-made envelope
 
 
 def test_transport_failure_still_502s_not_confused_with_upstream_4xx(client, make_live_key, monkeypatch):
@@ -170,11 +172,11 @@ def test_native_streaming_error_event_carries_real_upstream_status(client, make_
     assert '"upstream_status": 503' in text
 
 
-def test_legacy_streaming_error_message_carries_real_upstream_status(client, make_live_key, monkeypatch):
-    def boom(provider, model, prompt, api_key=None):
+def test_anthropic_chat_streaming_error_event_carries_real_upstream_status(client, make_live_key, monkeypatch):
+    def boom(*a, **kw):
         raise _upstream_error(500, b"internal error")
 
-    monkeypatch.setattr("app.providers.call_provider", boom)
+    monkeypatch.setattr("app.providers.send_request", boom)
     k = make_live_key(allowed_providers=["anthropic"], default_provider="anthropic")
     with client.stream(
         "POST",
