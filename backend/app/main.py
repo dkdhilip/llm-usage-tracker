@@ -1,8 +1,12 @@
+import math
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePath
 
 from fastapi import FastAPI, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Scope
@@ -123,6 +127,24 @@ def version() -> dict:
         "commit": settings.RENDER_GIT_COMMIT or None,
         "branch": settings.RENDER_GIT_BRANCH or None,
     }
+
+
+def _finite_safe(obj):
+    """The same value with every non-finite float (inf, nan) written as text: a validation error echoes the rejected
+    input back, and JSON cannot carry Infinity, so echoing one made the 422 itself fail as a 500."""
+    if isinstance(obj, float) and not math.isfinite(obj):
+        return str(obj)
+    if isinstance(obj, dict):
+        return {k: _finite_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_finite_safe(v) for v in obj]
+    return obj
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """FastAPI's own 422 body (`{"detail": [...]}`), made safe to encode when the rejected input was Infinity or NaN."""
+    return JSONResponse(status_code=422, content={"detail": _finite_safe(jsonable_encoder(exc.errors()))})
 
 
 @app.exception_handler(UpstreamHTTPError)

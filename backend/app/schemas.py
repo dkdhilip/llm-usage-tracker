@@ -1,9 +1,24 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 BudgetPeriod = Literal["day", "week", "month", "custom"]
+
+# Every dollar amount a client can send (key budget, provider cap, model price) lands in a Numeric(12, 6) column:
+# six decimals, at most 999,999.999999. Anything outside that used to reach the database and come back as a bare 500,
+# and a positive amount below one millionth was silently stored as 0 (which, for a budget, blocks every call).
+USD_MAX = 999_999
+USD_MIN_POSITIVE = 0.000001
+
+
+def _usd_precision(v: float) -> float:
+    if 0 < v < USD_MIN_POSITIVE:
+        raise ValueError(f"must be 0 or at least {USD_MIN_POSITIVE:.6f} (amounts are stored to six decimals)")
+    return v
+
+
+Usd = Annotated[float, Field(ge=0, le=USD_MAX, allow_inf_nan=False), AfterValidator(_usd_precision)]
 
 
 # ---- keys ----
@@ -19,7 +34,7 @@ class KeyCreate(BaseModel):
     allow_live: bool = False
     default_provider: str | None = None
     assigned_user_id: int | None = None  # a Team Member of this workspace, or null
-    monthly_budget_usd: float | None = Field(default=None, ge=0)
+    monthly_budget_usd: Usd | None = None
     budget_period: BudgetPeriod = "month"
     budget_start: date | None = None  # required when budget_period == "custom"
     budget_end: date | None = None  # inclusive end date
@@ -36,7 +51,7 @@ class KeyUpdate(BaseModel):
     default_provider: str | None = None
     assigned_user_id: int | None = None
     clear_assignment: bool = False
-    monthly_budget_usd: float | None = Field(default=None, ge=0)
+    monthly_budget_usd: Usd | None = None
     budget_period: BudgetPeriod | None = None
     budget_start: date | None = None
     budget_end: date | None = None
@@ -168,8 +183,8 @@ class ChatResponse(BaseModel):
 class ModelPricingIn(BaseModel):
     provider: str
     model: str = Field(min_length=1, max_length=200)
-    input_per_1m: float = Field(ge=0)
-    output_per_1m: float = Field(ge=0)
+    input_per_1m: Usd
+    output_per_1m: Usd
 
 
 class ModelPricingOut(BaseModel):
