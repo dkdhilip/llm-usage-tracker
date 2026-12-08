@@ -1,5 +1,5 @@
 """Developer-integration guide: the exact setup an app needs to talk to this gateway with the
-official OpenAI, Anthropic or Gemini Python SDK.
+official OpenAI, Anthropic or Gemini Python SDK (and Amazon Bedrock models through the OpenAI one).
 
 Pure functions, no I/O — the one source of truth behind GET /api/integration (the dashboard's
 "Connect your app" panel), and executed verbatim by tests/test_sdk_integrations.py against the
@@ -22,7 +22,7 @@ traffic. Snippets only ever contain the placeholder `vk_...`, never a real key.
 from string import Template
 from urllib.parse import urlparse
 
-PROVIDERS = ("openai", "anthropic", "gemini")
+PROVIDERS = ("openai", "anthropic", "gemini", "bedrock")
 KEY_PLACEHOLDER = "vk_..."
 
 # The SDK versions the snippets were actually run against (tests/test_sdk_integrations.py executes
@@ -268,7 +268,49 @@ print(response.text)
     ],
 }
 
-_DEFS = {"openai": _OPENAI, "anthropic": _ANTHROPIC, "gemini": _GEMINI}
+# Amazon Bedrock is called through the OpenAI SDK: the gateway translates /v1/chat/completions to Bedrock's Converse
+# API. So the variables are the OpenAI ones, and the model name carries a "bedrock/" prefix.
+_BEDROCK_CODE = _OPENAI["code"].template.replace("openai/gpt-4o-mini", "bedrock/amazon.nova-lite-v1:0")
+_BEDROCK_ALT = _OPENAI_EXPLICIT.template.replace("openai/gpt-4o-mini", "bedrock/amazon.nova-lite-v1:0")
+
+_BEDROCK = {
+    "label": "Amazon Bedrock",
+    "sdk": "openai (Python), with a bedrock/ model name",
+    "intro": (
+        "Bedrock models are called through the OpenAI SDK, so the two variables are the OpenAI ones: your virtual key "
+        "and the gateway URL ending in /v1. The model name is bedrock/ followed by the Bedrock model or "
+        "inference-profile ID. The gateway sends the request to Bedrock's Converse API with the Bedrock key kept in "
+        "your workspace."
+    ),
+    "install": _install("openai"),
+    "url_suffix": "/v1",
+    "env": _OPENAI["env"],
+    "endpoint": "POST ${root}/v1/chat/completions",
+    "model": "bedrock/amazon.nova-lite-v1:0",
+    "code": Template(_BEDROCK_CODE),
+    "alt_title": "3b. Alternative: explicit configuration (fails closed)",
+    "alt_code": Template(_BEDROCK_ALT),
+    "notes": [
+        "Model names: bedrock/<Bedrock model ID>, for example bedrock/amazon.nova-lite-v1:0 or "
+        "bedrock/global.anthropic.claude-sonnet-5-5. Newer Claude models are reached through an inference profile "
+        "(a global., us., eu. ... prefix on the ID); use the ID exactly as the Bedrock console shows it.",
+        "The model must be enabled for your AWS account, and the Bedrock API key must be allowed to call it, in the "
+        "gateway's region (BEDROCK_REGION, us-east-1 unless the operator changed it). Bedrock's own message is "
+        "relayed unchanged when it refuses, for instance an HTTP 403 for a model that is not enabled.",
+        "Text, a system prompt, the whole conversation and base64 images (png, jpeg, gif, webp, sent as data: URLs) "
+        "are carried. An image given as a web link is refused (422): Bedrock does not fetch URLs.",
+        "Tool calls, JSON mode (response_format), several choices (n) and other parameters Converse has no "
+        "equivalent for are refused with a 422 that names them — never silently dropped.",
+        "Streaming works, but the reply arrives as one piece re-sent as a stream, not token by token.",
+        "Cost is shown when the model is in the built-in Bedrock price list (Claude, Nova, Llama, gpt-oss); for any "
+        "other model the cost stays unknown until you set a price on the Pricing page.",
+        "Both variables are required, exactly as for OpenAI: OPENAI_BASE_URL is what points the SDK at the gateway. "
+        "The snippet checks them before building the client and stops with an error instead of contacting "
+        "api.openai.com. Real environment variables win over .env.",
+    ],
+}
+
+_DEFS = {"openai": _OPENAI, "anthropic": _ANTHROPIC, "gemini": _GEMINI, "bedrock": _BEDROCK}
 
 _REQUIREMENTS = [
     "The provider ({provider}) is enabled for this virtual key.",

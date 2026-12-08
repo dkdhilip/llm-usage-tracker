@@ -48,15 +48,17 @@ _CHAT_URLS = {
 # BEDROCK_REGION. A Bedrock API key is a bearer token, so the usual `Authorization: Bearer` header applies.
 def bedrock_converse_url(model: str) -> str:
     """The Converse endpoint for one model id (or inference-profile id / ARN, which may hold ':' and '/')."""
-    region = settings.BEDROCK_REGION.strip() or "us-east-1"
-    return f"https://bedrock-runtime.{region}.amazonaws.com/model/{quote(model, safe='')}/converse"
+    return f"https://bedrock-runtime.{bedrock_region()}.amazonaws.com/model/{quote(model, safe='')}/converse"
+
+
+def bedrock_region() -> str:
+    return settings.BEDROCK_REGION.strip() or "us-east-1"
 
 
 def _liveness_url(provider: str) -> str:
     if provider == "bedrock":
         # the control-plane model list: a cheap read that fails without a valid key and costs nothing
-        region = settings.BEDROCK_REGION.strip() or "us-east-1"
-        return f"https://bedrock.{region}.amazonaws.com/foundation-models"
+        return f"https://bedrock.{bedrock_region()}.amazonaws.com/foundation-models"
     return _LIVENESS_URLS[provider]
 
 # provider -> (valid: bool, checked_at: epoch seconds)

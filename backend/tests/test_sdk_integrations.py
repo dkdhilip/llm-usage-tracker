@@ -45,13 +45,17 @@ HELPER_DIR = Path(__file__).resolve().parents[2] / "examples" / "gateway-sdks"
 pytestmark = pytest.mark.skipif(not (HELPER_DIR / "gateway_client.py").exists(), reason="examples/ directory not available")
 
 ALL = ["openai", "anthropic", "gemini"]
+# Amazon Bedrock has its own dashboard snippets but is called with the OpenAI SDK (no helper example of its own), so it is
+# not in ALL; the snippet tests grant their keys every provider.
+KEY_PROVIDERS = [*ALL, "bedrock"]
 # Every runnable snippet the dashboard shows, as (provider, field of integration.setup_for). OpenAI has two: the
 # standard environment-based one (its primary, `client = OpenAI()`) and the explicit alternative. ALL of them stop with
 # a clear error before any request when the configuration is missing or wrong.
-SNIPPETS = [("openai", "code"), ("anthropic", "code"), ("gemini", "code"), ("openai", "alt_code")]
-SNIPPET_IDS = ["openai", "anthropic", "gemini", "openai-explicit"]
-OPENAI_SNIPPETS = [("openai", "code"), ("openai", "alt_code")]
-OPENAI_IDS = ["openai", "openai-explicit"]
+SNIPPETS = [("openai", "code"), ("anthropic", "code"), ("gemini", "code"), ("openai", "alt_code"), ("bedrock", "code"), ("bedrock", "alt_code")]
+SNIPPET_IDS = ["openai", "anthropic", "gemini", "openai-explicit", "bedrock", "bedrock-explicit"]
+OPENAI_SNIPPETS = [("openai", "code"), ("openai", "alt_code"), ("bedrock", "code"), ("bedrock", "alt_code")]
+OPENAI_IDS = ["openai", "openai-explicit", "bedrock", "bedrock-explicit"]
+OPENAI_CLIENT = ("openai", "bedrock")  # the providers whose snippets build an OpenAI client from OPENAI_* variables
 # What the gateway must call upstream, and how it must authenticate there, per provider. The workspace
 # credential is the fake one tests/conftest.py attaches — the virtual key must never appear upstream.
 UPSTREAM = {
@@ -59,6 +63,7 @@ UPSTREAM = {
     "anthropic": ("https://api.anthropic.com/v1/messages", "x-api-key", "sk-fake-anthropic-key-000000"),
     "gemini": ("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
                "x-goog-api-key", "sk-fake-gemini-key-000000"),
+    "bedrock": (providers.bedrock_converse_url("amazon.nova-lite-v1:0"), "Authorization", "Bearer sk-fake-bedrock-key-000000"),
 }
 # What the dashboard should record for each snippet's model. claude-haiku-4-5 is not in the built-in
 # price table, so its cost is honestly "unknown" until the workspace prices it (never a made-up number).
@@ -66,6 +71,7 @@ RECORDED = {
     "openai": ("gpt-4o-mini", "configured"),
     "anthropic": ("claude-haiku-4-5-20251001", "configured"),  # the dated snapshot resolves to claude-haiku-4-5
     "gemini": ("gemini-3.8-flash", "configured"),
+    "bedrock": ("amazon.nova-lite-v1:0", "configured"),
 }
 
 
@@ -108,6 +114,9 @@ class FakeProviders:
     def send_request(self, url, headers, json_body, *, timeout=60.0):
         self.calls.append((url, headers, json_body))
         n = len(self.calls)
+        if "bedrock-runtime" in url and url.endswith("/converse"):
+            return {"output": {"message": {"role": "assistant", "content": [{"text": "Hello there, nice to meet you"}]}},
+                    "stopReason": "end_turn", "usage": {"inputTokens": 14, "outputTokens": 6, "totalTokens": 20}}
         if url.endswith("/chat/completions"):
             return {"id": f"chatcmpl-fake-{uuid.uuid4().hex[:10]}", "object": "chat.completion", "created": 1_700_000_000,
                     "model": json_body["model"] + "-2024-07-18",
@@ -159,12 +168,12 @@ def test_the_dashboards_copy_ready_snippet_works_unchanged_through_the_gateway(
     separate process. Anthropic's and Gemini's snippets (their .env wins) also face real provider keys in the shell as
     traps; the OpenAI snippets let the real environment win, so their ambient-key cases are tested separately below."""
     label = f"{provider}-{field}-snippet"
-    key = make_live_key(allowed_providers=ALL, label=label)["key"]
+    key = make_live_key(allowed_providers=KEY_PROVIDERS, label=label)["key"]
     setup = integration.setup_for(provider, live_server)  # what GET /api/integration returns for this gateway
 
     (tmp_path / ".env").write_text(setup["env_file"].replace("vk_...", key) + "\n")
     (tmp_path / "snippet.py").write_text(setup[field])
-    traps = {} if provider == "openai" else {"OPENAI_API_KEY": "sk-AMBIENT-REAL-OPENAI-KEY", "ANTHROPIC_API_KEY": "sk-ant-AMBIENT-REAL-KEY",
+    traps = {} if provider in OPENAI_CLIENT else {"OPENAI_API_KEY": "sk-AMBIENT-REAL-OPENAI-KEY", "ANTHROPIC_API_KEY": "sk-ant-AMBIENT-REAL-KEY",
                                               "GOOGLE_API_KEY": "AIza-AMBIENT-REAL-GOOGLE-KEY"}
     r = subprocess.run([sys.executable, "snippet.py"], cwd=tmp_path, env=_clean_env(traps), capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, r.stderr
@@ -191,7 +200,7 @@ def test_existing_openai_code_works_unchanged_when_only_the_environment_is_set(
 ):
     """The headline claim: a project that already calls `client = OpenAI()` and has the two variables in its process
     environment (loaded by its framework, a shell, a container, CI — no dotenv call anywhere) talks to the gateway."""
-    key = make_live_key(allowed_providers=ALL, label="existing-openai-app")["key"]
+    key = make_live_key(allowed_providers=KEY_PROVIDERS, label="existing-openai-app")["key"]
     (tmp_path / "existing_app.py").write_text(
         'from openai import OpenAI\n\nclient = OpenAI()\n'
         'r = client.chat.completions.create(model="openai/gpt-4o-mini", messages=[{"role": "user", "content": "hi"}], max_tokens=20)\n'
@@ -273,7 +282,7 @@ def _project(directory: Path, provider: str, gateway_url: str | None, key: str |
     if key is not None:
         lines.append(f"{key_var}={key}")
     if gateway_url is not None:
-        lines.append(f"{url_var}={setup['base_url'] if provider == 'openai' else setup['gateway_url']}")
+        lines.append(f"{url_var}={setup['base_url'] if provider in OPENAI_CLIENT else setup['gateway_url']}")
     if lines:
         (directory / ".env").write_text("\n".join(lines) + "\n")
     (directory / "snippet.py").write_text(setup[field])
@@ -287,7 +296,7 @@ def _run_snippet(directory: Path, env: dict[str, str]) -> subprocess.CompletedPr
 def test_a_parent_directory_env_cannot_override_the_projects_own_configuration(
     provider, field, tmp_path, live_server, make_live_key, fake_providers, internet
 ):
-    key = make_live_key(allowed_providers=ALL)["key"]
+    key = make_live_key(allowed_providers=KEY_PROVIDERS)["key"]
     parent, project = tmp_path / "parent", tmp_path / "parent" / "project"
     _project(parent, provider, internet.url, "sk-PARENT-REAL-KEY", field)  # a parent .env that points somewhere else
     _project(project, provider, live_server, key, field)
@@ -303,7 +312,7 @@ def test_a_parent_directory_env_cannot_override_the_projects_own_configuration(
 def _message(provider: str, what: str) -> str:
     """The text a snippet raises. OpenAI's (standard and explicit) say what is wrong; Anthropic's and Gemini's name the variable."""
     key_var, url_var = _names(provider)
-    if provider == "openai":
+    if provider in OPENAI_CLIENT:
         return {"key": f"{key_var} is missing or is not a gateway virtual key", "url": f"{url_var} is not set",
                 "both": f"{key_var} is missing or is not a gateway virtual key"}[what]  # the key is checked first
     return {"key": f"Missing {key_var} - add it", "url": f"Missing {url_var} - add it",
@@ -316,7 +325,7 @@ def test_without_its_own_env_a_project_never_borrows_a_parent_directorys(
 ):
     """The parent holds a COMPLETE, working configuration. A snippet that walked up the tree would succeed
     with it; these must refuse, because the project itself has no .env."""
-    key = make_live_key(allowed_providers=ALL)["key"]
+    key = make_live_key(allowed_providers=KEY_PROVIDERS)["key"]
     key_var, _ = _names(provider)
     parent, project = tmp_path / "parent", tmp_path / "parent" / "project"
     _project(parent, provider, live_server, key, field)
@@ -338,6 +347,7 @@ def test_without_its_own_env_a_project_never_borrows_a_parent_directorys(
 NAIVE = {  # what an SDK does when it is only handed the key: it heads for the provider's own host
     "openai": 'import os\nfrom openai import OpenAI\nOpenAI(api_key=os.environ["OPENAI_API_KEY"], max_retries=0).chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": "hi"}])\n',
     "anthropic": 'import os\nimport anthropic\nanthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"], max_retries=0).messages.create(model="claude-haiku-4-5-20251001", max_tokens=8, messages=[{"role": "user", "content": "hi"}])\n',
+    "bedrock": 'import os\nfrom openai import OpenAI\nOpenAI(api_key=os.environ["OPENAI_API_KEY"], max_retries=0).chat.completions.create(model="bedrock/amazon.nova-lite-v1:0", messages=[{"role": "user", "content": "hi"}])\n',
     "gemini": 'import os\nfrom google import genai\nclient = genai.Client(api_key=os.environ["GEMINI_API_KEY"])\nclient.models.generate_content(model="gemini-3.8-flash", contents="hi")\n',
 }
 
@@ -351,7 +361,7 @@ def _proxied(internet) -> dict[str, str]:
 def test_a_missing_base_url_stops_every_snippet_and_never_sends_the_virtual_key_to_a_provider_host(
     provider, field, tmp_path, make_live_key, internet
 ):
-    key = make_live_key(allowed_providers=ALL)["key"]
+    key = make_live_key(allowed_providers=KEY_PROVIDERS)["key"]
     key_var, _ = _names(provider)
     proxied = _proxied(internet)
 
@@ -385,14 +395,14 @@ def test_real_environment_variables_win_over_dotenv_values(
 ):
     """What a platform-injected configuration relies on: the .env holds a different key and a dead URL, the real
     environment holds the working ones — and the real environment is what is used."""
-    key = make_live_key(allowed_providers=ALL, label="platform-injected")["key"]
+    key = make_live_key(allowed_providers=KEY_PROVIDERS, label="platform-injected")["key"]
     project = tmp_path / "project"
-    _project(project, "openai", "http://127.0.0.1:1", "vk_FROM_DOTENV_FILE_UNUSED", field)  # dead port 1: unusable
-    env = _clean_env({"OPENAI_API_KEY": key, "OPENAI_BASE_URL": integration.setup_for("openai", live_server)["base_url"]})
+    _project(project, provider, "http://127.0.0.1:1", "vk_FROM_DOTENV_FILE_UNUSED", field)  # dead port 1: unusable
+    env = _clean_env({"OPENAI_API_KEY": key, "OPENAI_BASE_URL": integration.setup_for(provider, live_server)["base_url"]})
     r = _run_snippet(project, env)
     assert r.returncode == 0, r.stderr
     (row,) = _rows(admin_client)
-    assert (row["key_label"], row["provider"], row["status"]) == ("platform-injected", "openai", "success")
+    assert (row["key_label"], row["provider"], row["status"]) == ("platform-injected", provider, "success")
     (url, headers, body), = fake_providers.calls
     assert key not in json.dumps([headers, body]) and "FROM_DOTENV" not in json.dumps([headers, body])
 
@@ -404,10 +414,10 @@ def test_a_real_looking_provider_key_is_refused_before_any_request_and_never_ech
 ):
     """The point of the guard: an sk-... key — exported in the shell (it wins over .env) or written into .env —
     can never be sent to the gateway. Dummy values only."""
-    good = make_live_key(allowed_providers=ALL)["key"]
+    good = make_live_key(allowed_providers=KEY_PROVIDERS)["key"]
     real_looking = "sk-AMBIENT-REAL-OPENAI-KEY-0123456789"
     project = tmp_path / "project"
-    _project(project, "openai", live_server, real_looking if where == "dotenv" else good, field)
+    _project(project, provider, live_server, real_looking if where == "dotenv" else good, field)
     extra = {"OPENAI_API_KEY": real_looking} if where == "environment" else {}
 
     r = _run_snippet(project, _clean_env({**_proxied(internet), **extra}))
@@ -416,6 +426,40 @@ def test_a_real_looking_provider_key_is_refused_before_any_request_and_never_ech
     assert real_looking not in r.stdout + r.stderr and good not in r.stdout + r.stderr  # never printed
     assert fake_providers.calls == []  # the gateway was never reached...
     assert internet.settled() == 0  # ...and neither was any other host
+
+
+def _bedrock_chat(helper, **options):
+    return helper.openai_client(**options).chat.completions.create(
+        model="bedrock/amazon.nova-lite-v1:0", messages=[{"role": "user", "content": "hi"}], max_tokens=5)
+
+
+def test_amazon_bedrock_through_the_openai_sdk_reaches_converse_with_the_workspace_credential(
+    gw, make_live_key, admin_client, fake_providers
+):
+    """The headline claim for Bedrock: the unmodified OpenAI SDK, a virtual key and a bedrock/ model name."""
+    key = make_live_key(allowed_providers=["bedrock"], label="bedrock-sdk")["key"]
+    reply = _bedrock_chat(gw(key))
+    assert reply.choices[0].message.content == "Hello there, nice to meet you" and reply.usage.total_tokens == 20
+    (url, headers, body), = fake_providers.calls
+    assert url == UPSTREAM["bedrock"][0] and headers["Authorization"] == UPSTREAM["bedrock"][2]
+    assert key not in json.dumps([headers, body])
+    assert body["messages"] == [{"role": "user", "content": [{"text": "hi"}]}]  # translated to Converse's shape
+    (row,) = _rows(admin_client)
+    assert (row["key_label"], row["provider"], row["model"], row["status"]) == ("bedrock-sdk", "bedrock", "amazon.nova-lite-v1:0", "success")
+
+
+def test_a_key_without_amazon_bedrock_is_refused_before_any_provider_call(gw, make_live_key, fake_providers):
+    key = make_live_key(allowed_providers=ALL)["key"]  # every provider EXCEPT Bedrock
+    with pytest.raises(openai.APIStatusError) as exc:
+        _bedrock_chat(gw(key), max_retries=0)
+    assert exc.value.status_code == 403 and fake_providers.calls == []
+
+
+def test_a_bedrock_model_outside_the_keys_allow_list_is_refused(gw, make_live_key, fake_providers):
+    key = make_live_key(allowed_providers=["bedrock"], allowed_models={"bedrock": ["amazon.nova-pro-v1:0"]})["key"]
+    with pytest.raises(openai.APIStatusError) as exc:
+        _bedrock_chat(gw(key), max_retries=0)
+    assert exc.value.status_code == 403 and fake_providers.calls == []
 
 
 def test_the_declared_sdk_minimums_are_versions_this_suite_actually_ran():
@@ -438,7 +482,7 @@ def test_the_declared_sdk_minimums_are_versions_this_suite_actually_ran():
 def test_the_shared_helper_examples_run_unchanged_and_the_request_id_matches_where_the_provider_has_one(
     provider, tmp_path, live_server, make_live_key, admin_client, fake_providers
 ):
-    key = make_live_key(allowed_providers=ALL)["key"]
+    key = make_live_key(allowed_providers=KEY_PROVIDERS)["key"]
     script = f"{provider}_example.py"
     r = subprocess.run([sys.executable, str(HELPER_DIR / script)], cwd=tmp_path, capture_output=True, text=True, timeout=120,
                        env=_clean_env({"LLM_GATEWAY_KEY": key, "LLM_GATEWAY_URL": live_server}))
@@ -521,14 +565,14 @@ def test_a_key_only_works_for_its_enabled_providers(provider, gw, make_live_key,
 
 @pytest.mark.parametrize("provider", ALL)
 def test_a_paused_key_is_refused(provider, gw, make_live_key, fake_providers):
-    key = make_live_key(allowed_providers=ALL, allow_live=False)["key"]
+    key = make_live_key(allowed_providers=KEY_PROVIDERS, allow_live=False)["key"]
     _expect(provider, gw(key), 403, "key_paused")
     assert fake_providers.calls == []
 
 
 @pytest.mark.parametrize("provider", ALL)
 def test_a_missing_workspace_credential_is_a_402(provider, gw, make_live_key, admin_client, fake_providers):
-    key = make_live_key(allowed_providers=ALL)["key"]  # minted while the credential exists (else it is born paused)
+    key = make_live_key(allowed_providers=KEY_PROVIDERS)["key"]  # minted while the credential exists (else it is born paused)
     admin_client.delete(f"/api/workspace/providers/{provider}/key")
     _expect(provider, gw(key), 402, "provider_not_configured")
     assert fake_providers.calls == []
@@ -536,7 +580,7 @@ def test_a_missing_workspace_credential_is_a_402(provider, gw, make_live_key, ad
 
 @pytest.mark.parametrize("provider", ALL)
 def test_a_model_outside_the_keys_allow_list_is_refused(provider, gw, make_live_key, fake_providers):
-    key = make_live_key(allowed_providers=ALL, allowed_models={provider: ["some-other-model"]})["key"]
+    key = make_live_key(allowed_providers=KEY_PROVIDERS, allowed_models={provider: ["some-other-model"]})["key"]
     _expect(provider, gw(key), 403, "model_not_allowed")
     assert fake_providers.calls == []
 

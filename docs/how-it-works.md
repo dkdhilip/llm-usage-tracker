@@ -39,10 +39,12 @@ untouched — the gateway validates only `model` and never reconstructs the requ
 Each SDK's own default auth header is honored (`Authorization: Bearer`, `x-api-key`, or
 `x-goog-api-key` — all three accepted, same virtual key). Tool/function calls are **proxied, not
 executed** — an agent framework (LangGraph, LangChain, ...) still runs its own tools and sends the
-result back as the next call. `openai`/`openrouter` also get this full-fidelity treatment on
-`/v1/chat/completions` itself; `anthropic`/`gemini` keep the original flattened-prompt
-translation there for backward compatibility — use each provider's native endpoint
-(`/v1/messages`, `/v1beta/models/{model}:generateContent`) for full fidelity.
+result back as the next call. `openai`/`openrouter`/`gemini` (through its OpenAI-compatible
+endpoint) get this full-fidelity treatment on `/v1/chat/completions` itself. `anthropic` and
+`bedrock` are translated there to Anthropic's Messages API and Bedrock's Converse API, carrying
+the system prompt, the whole conversation and base64 images; what the translation cannot carry
+(tools, JSON mode, audio, ...) is a `422` naming it, never a silent drop. For the full Anthropic
+or Gemini API use the native endpoints (`/v1/messages`, `/v1beta/models/{model}:generateContent`).
 
 **Per-key expiry and per-model allow-list**, alongside the existing per-provider ACL: a key can
 carry an `expires_at` (checked the same way as `revoked_at` — an expired key gets the same

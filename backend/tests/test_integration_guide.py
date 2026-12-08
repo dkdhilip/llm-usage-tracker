@@ -244,12 +244,36 @@ def test_anthropic_and_gemini_keep_their_own_conventions(provider):
     assert s["base_url"] == "https://gw.example.com"  # the bare root: no /v1 forced onto it
 
 
+def test_amazon_bedrock_has_its_own_entry_that_uses_the_openai_client_with_a_bedrock_model_name():
+    """Bedrock is called through the OpenAI SDK (the gateway turns the request into Converse), so it carries the OpenAI
+    variables and the /v1 URL - but it is its own entry, named Amazon Bedrock, with a bedrock/ model in the code."""
+    s = integration.setup_for("bedrock", "https://gw.example.com")
+    assert s["label"] == "Amazon Bedrock" and "Bedrock" in s["intro"] and "OpenAI" in s["intro"]
+    assert s["base_url"] == "https://gw.example.com/v1" and s["endpoint"] == "POST https://gw.example.com/v1/chat/completions"
+    assert [e["name"] for e in s["env_vars"]] == ["OPENAI_API_KEY", "OPENAI_BASE_URL"]
+    assert s["model_example"].startswith("bedrock/")
+    for field in ("code", "alt_code"):
+        assert f'model="{s["model_example"]}"' in s[field]
+        assert "openai/gpt-4o-mini" not in s[field]  # the OpenAI example's model never leaks into the Bedrock snippet
+    assert 'startswith("vk_")' in s["code"] and "OPENAI_BASE_URL is not set" in s["code"]  # fails closed, like OpenAI's
+    notes = " ".join(s["notes"])
+    for fact in ("bedrock/global.anthropic.claude-sonnet-5-5", "BEDROCK_REGION", "base64 images", "422", "price list"):
+        assert fact in notes, fact
+
+
+def test_the_bedrock_example_model_is_one_the_gateway_knows_the_price_of():
+    from app.pricing import BEDROCK_CATALOG, price_for
+
+    model = integration.setup_for("bedrock", "https://gw.example.com")["model_example"].removeprefix("bedrock/")
+    assert model in BEDROCK_CATALOG and price_for("bedrock", model) is not None  # the first request shows a real cost
+
+
 def test_the_general_notes_still_say_a_key_alone_redirects_nothing():
     text = " ".join(integration.build_guide(HOSTED, "http://127.0.0.1:8000")["general_notes"])
     assert "does not redirect an SDK by itself" in text
 
 
-@pytest.mark.parametrize("provider,sdk", [("openai", "openai"), ("anthropic", "anthropic"), ("gemini", "google-genai")])
+@pytest.mark.parametrize("provider,sdk", [("openai", "openai"), ("anthropic", "anthropic"), ("gemini", "google-genai"), ("bedrock", "openai")])
 def test_install_lines_carry_the_tested_sdk_minimums(provider, sdk):
     install = integration.setup_for(provider, "https://gw.example.com")["install"]
     assert f'"{sdk}>={integration.SDK_FLOORS[sdk]}"' in install
@@ -284,6 +308,7 @@ def test_the_urls_are_configurable_without_code_changes(monkeypatch):
         "openai": "https://staging.example.com/v1",
         "anthropic": "https://staging.example.com",
         "gemini": "https://staging.example.com",
+        "bedrock": "https://staging.example.com/v1",
     }
 
 
@@ -316,12 +341,12 @@ def test_a_signed_in_user_without_a_workspace_is_refused(signup):
     assert c.get("/api/integration").status_code == 403
 
 
-def test_the_endpoint_returns_all_three_providers_for_the_hosted_gateway(admin_client):
+def test_the_endpoint_returns_every_provider_for_the_hosted_gateway(admin_client):
     r = admin_client.get("/api/integration")
     assert r.status_code == 200
     body = r.json()
     assert body["target"] == "hosted" and body["gateway_url"] == settings.GATEWAY_PUBLIC_URL
-    assert [p["provider"] for p in body["providers"]] == ["openai", "anthropic", "gemini"]
+    assert [p["provider"] for p in body["providers"]] == ["openai", "anthropic", "gemini", "bedrock"]
     assert body["providers"][0]["base_url"] == settings.GATEWAY_PUBLIC_URL + "/v1"
 
 
@@ -331,6 +356,7 @@ def test_the_endpoint_returns_the_openai_intro_and_alternative_only_for_openai(a
     assert by_provider["openai"]["alt_code"] and by_provider["openai"]["alt_title"]
     for other in ("anthropic", "gemini"):
         assert by_provider[other]["intro"] == "" and by_provider[other]["alt_code"] == ""
+    assert "Bedrock" in by_provider["bedrock"]["intro"] and by_provider["bedrock"]["alt_code"]  # Bedrock has its own
 
 
 def test_the_endpoint_switches_to_the_local_gateway(admin_client):

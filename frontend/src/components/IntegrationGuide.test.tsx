@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IntegrationGuide, keyReadiness } from "./IntegrationGuide";
-import { api, type IntegrationGuideData, type IntegrationProvider, type IntegrationTarget } from "../lib/api";
+import { api, type IntegrationGuideData, type IntegrationProvider, type IntegrationProviderId, type IntegrationTarget } from "../lib/api";
 
 vi.mock("../lib/api", async (importOriginal) => {
   const real = await importOriginal<typeof import("../lib/api")>();
@@ -18,7 +18,7 @@ const ROOTS: Record<IntegrationTarget, string> = {
 function guide(target: IntegrationTarget): IntegrationGuideData {
   const root = ROOTS[target];
   const mk = (
-    provider: "openai" | "anthropic" | "gemini",
+    provider: IntegrationProviderId,
     label: string,
     base: string,
     endpoint: string,
@@ -58,6 +58,10 @@ function guide(target: IntegrationTarget): IntegrationGuideData {
       }),
       mk("anthropic", "Anthropic", root, "/v1/messages", ["Ending it in /v1 makes the SDK post to /v1/v1/messages (404)."]),
       mk("gemini", "Gemini", root, "/v1beta/models/<model>:generateContent", ["If GOOGLE_API_KEY is set it overrides GEMINI_API_KEY."]),
+      mk("bedrock", "Amazon Bedrock", `${root}/v1`, "/v1/chat/completions", ["Model names: bedrock/<Bedrock model ID>."], {
+        intro: "Bedrock models are called through the OpenAI SDK, so the two variables are the OpenAI ones.",
+        code: 'client.chat.completions.create(model="bedrock/amazon.nova-lite-v1:0", ...)',
+      }),
     ],
   };
 }
@@ -155,6 +159,24 @@ describe("IntegrationGuide", () => {
       expect(screen.queryByRole("button", { name: /Copy 3b\./ })).not.toBeInTheDocument();
       expect(screen.getByText("3. Minimal request")).toBeInTheDocument();
     }
+  });
+
+  it("has its own Amazon Bedrock tab, with the Bedrock intro and a Bedrock credential check", async () => {
+    const user = userEvent.setup();
+    render(
+      <IntegrationGuide
+        keyInfo={{ allowed_providers: ["bedrock"], allow_live: true }}
+        configuredProviders={[]}
+      />,
+    );
+    // the key allows only Bedrock, so the guide opens on it rather than on OpenAI
+    expect(await screen.findByRole("tab", { name: "Amazon Bedrock" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText(/Bedrock models are called through the OpenAI SDK/)).toBeInTheDocument();
+    expect(screen.getByText(/bedrock\/amazon\.nova-lite-v1:0/)).toBeInTheDocument();
+    expect(screen.queryByText(/Already using the OpenAI SDK/)).not.toBeInTheDocument();
+    expect(screen.getByText("The workspace holds a real Amazon Bedrock credential")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "OpenAI" }));
+    expect(screen.getByText(/Already using the OpenAI SDK/)).toBeInTheDocument();
   });
 
   it("shows the warnings: not automatic, shown once, never commit, real keys stay in the gateway", async () => {

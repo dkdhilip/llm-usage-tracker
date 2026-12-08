@@ -444,3 +444,10 @@ def test_the_monthly_cap_applies_to_bedrock_like_any_provider(admin_client, mock
 def test_the_provider_cards_are_listed_with_openrouter_last(admin_client):
     order = [p["provider"] for p in admin_client.get("/api/workspace/providers").json()]
     assert order == ["openai", "anthropic", "gemini", "bedrock", "openrouter"]
+
+
+def test_only_the_bedrock_card_carries_the_aws_region(admin_client, monkeypatch):
+    monkeypatch.setattr(settings, "BEDROCK_REGION", "eu-west-1")
+    cards = {p["provider"]: p for p in admin_client.get("/api/workspace/providers").json()}
+    assert cards["bedrock"]["region"] == "eu-west-1"
+    assert all(cards[p]["region"] is None for p in cards if p != "bedrock")

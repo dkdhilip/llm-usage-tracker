@@ -471,7 +471,7 @@ def make_key(admin_client):
 def make_live_key(admin_client):
     """Attaches a (fake) key for every provider to the admin's workspace, then
     mints keys that default to allow_live=True. Pair with `mock_provider`."""
-    for p in ("openrouter", "openai", "anthropic", "gemini"):
+    for p in ("openrouter", "openai", "anthropic", "gemini", "bedrock"):
         r = admin_client.put(
             f"/api/workspace/providers/{p}/key", json={"api_key": f"sk-fake-{p}-key-000000"}
         )

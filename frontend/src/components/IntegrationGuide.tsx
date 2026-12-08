@@ -24,7 +24,7 @@ export interface ReadinessCheck {
   fix: string;
 }
 
-const ORDER: IntegrationProviderId[] = ["openai", "anthropic", "gemini"];
+const ORDER: IntegrationProviderId[] = ["openai", "anthropic", "gemini", "bedrock"];
 
 // The things that must all be true before a request succeeds, from data the Workspace page already
 // holds: provider enabled, live on, workspace credential — plus, for a key that has an expiry, that it
