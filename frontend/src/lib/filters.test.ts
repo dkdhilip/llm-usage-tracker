@@ -3,7 +3,7 @@ import { defaultFilters, describeRange, previousQuery } from "./filters";
 
 describe("describeRange", () => {
   it("says the preset in words", () => {
-    expect(describeRange(defaultFilters)).toBe("Last 30 days");
+    expect(describeRange(defaultFilters)).toBe("All time"); // the dashboard opens on all time
     expect(describeRange({ ...defaultFilters, rangeDays: 7 })).toBe("Last 7 days");
     expect(describeRange({ ...defaultFilters, rangeDays: 0 })).toBe("All time");
   });

@@ -58,8 +58,9 @@ describe("FilterBar: range, chips and reset", () => {
 
   it("marks the chosen range with aria-pressed", () => {
     render(<FilterBar filters={defaultFilters} onChange={vi.fn()} models={models} keys={keys} />);
-    expect(screen.getByRole("button", { name: "30d" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true"); // the default is all time
     expect(screen.getByRole("button", { name: "7d" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "30d" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("shows each active filter as a chip that removes just that filter", async () => {

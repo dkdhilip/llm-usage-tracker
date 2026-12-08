@@ -7,7 +7,7 @@ export interface Filters {
   keyId: string;
 }
 
-export const DEFAULT_RANGE_DAYS = 30;
+export const DEFAULT_RANGE_DAYS = 0; // all time
 
 export const defaultFilters: Filters = {
   rangeDays: DEFAULT_RANGE_DAYS,

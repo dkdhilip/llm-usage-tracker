@@ -18,6 +18,7 @@ export function CreateKeyForm({
   ruleSets,
   rulesEnforced,
   framed = true,
+  onSecretShownChange,
 }: {
   /** the workspace's content rule sets; the section is hidden until there is at least one */
   ruleSets?: GuardrailRuleSet[];
@@ -25,6 +26,8 @@ export function CreateKeyForm({
   /** false when the form sits in a drawer that already has its own title and frame */
   framed?: boolean;
   onCreated: () => void;
+  /** told true while the new key's one-time secret is on screen, false otherwise (and when the form goes away) */
+  onSecretShownChange?: (shown: boolean) => void;
   configuredProviders: string[];
   members: { user_id: number; username: string }[];
   masterText?: boolean;
@@ -50,6 +53,10 @@ export function CreateKeyForm({
     const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     secret.current?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
   }, [created]);
+  useEffect(() => {
+    onSecretShownChange?.(created !== null);
+    return () => onSecretShownChange?.(false);
+  }, [created, onSecretShownChange]);
   const [err, setErr] = useState<string | null>(null);
 
   const canPick = useCallback(
