@@ -28,7 +28,7 @@ from app.models import (
     WorkspaceInvite,
 )
 from app.pricing import PROVIDERS
-from app.schemas import ModelPricingIn, ModelPricingOut
+from app.schemas import ModelPricingIn, ModelPricingOut, Usd
 from app.scoping import counted_usage
 from app.security import require_user
 from app.workspace import (
@@ -78,7 +78,7 @@ class ProviderKeyBody(BaseModel):
 
 
 class ProviderCapBody(BaseModel):
-    monthly_cap_usd: float | None = Field(default=None, ge=0)  # null => the default (no limit unless the server sets one)
+    monthly_cap_usd: Usd | None = None  # null => the default (no limit unless the server sets one)
 
 
 # ---- views ----
