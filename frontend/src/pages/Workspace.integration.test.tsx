@@ -165,6 +165,29 @@ describe("Workspace → Connect your app", () => {
     expect(full.textContent).not.toContain(SECRET);
   });
 
+  it("closes the create-key drawer on a click outside it, while no secret is on screen", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 }); // the open dialog makes the page behind inert
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Create key" }));
+    expect(await screen.findByRole("dialog", { name: "Create a virtual key" })).toBeInTheDocument();
+    await user.click(document.body); // outside the drawer
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Create a virtual key" })).toBeNull());
+  });
+
+  it("keeps the drawer open on an outside click once the one-time secret is shown (Escape still closes it)", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Create key" }));
+    await user.type(await screen.findByPlaceholderText(/Label — e\.g\./), "dev-key");
+    await user.click(screen.getByRole("button", { name: "Create key" }));
+    await screen.findByText(SECRET);
+    await user.click(document.body);
+    expect(screen.getByRole("dialog", { name: "Create a virtual key" })).toBeInTheDocument();
+    expect(screen.getByText(SECRET)).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Create a virtual key" })).toBeNull());
+  });
+
   it("starts the guide afresh for each newly created key (its first enabled provider, not the previous key's tab)", async () => {
     const user = userEvent.setup();
     renderPage();

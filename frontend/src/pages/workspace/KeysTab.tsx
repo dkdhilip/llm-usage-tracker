@@ -83,6 +83,7 @@ export function KeysTab({
   const [loggingId, setLoggingId] = useState<number | null>(null);
   const [rulesId, setRulesId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [secretShown, setSecretShown] = useState(false); // the new key's one-time secret is on screen in the drawer
   const [pending, setPending] = useState<{ kind: "revoke" | "delete"; key: KeyRow } | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
@@ -192,12 +193,14 @@ export function KeysTab({
               <DialogContent
                 placement="right"
                 title="Create a virtual key"
-                // the one-time secret is shown here: a stray click outside must not close it
-                onInteractOutside={(e) => e.preventDefault()}
+                // A click outside closes the drawer, except while the new key's one-time secret is on screen: closing then
+                // would lose it. Escape and the close button still work.
+                onInteractOutside={(e) => secretShown && e.preventDefault()}
               >
                 {loaded ? (
                   <CreateKeyForm
                     framed={false}
+                    onSecretShownChange={setSecretShown}
                     onCreated={refresh}
                     configuredProviders={configured}
                     members={members}
