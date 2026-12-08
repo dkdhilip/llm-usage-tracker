@@ -484,6 +484,62 @@ _BEDROCK_RATES: dict[str, tuple[Pricing, Pricing | None]] = {
     # OpenAI open-weight models on Bedrock
     "gpt-oss-120b": (_rate(0.15, 0.60), None),
     "gpt-oss-20b": (_rate(0.07, 0.30), None),
+    # Other vendors' models, from the same AWS price lists: the standard on-demand rate of every model whose usage type
+    # names its Bedrock ID (vendor.model). Keyed by the family, so DeepSeek's are 'v3.1' and 'v3.2'.
+    # Amazon Ergo
+    "ergo-1.0": (_rate(1.1, 3.3), _rate(1.0, 3.0)),
+    # DeepSeek
+    "v3.1": (_rate(0.58, 1.68), None),
+    "v3.2": (_rate(0.62, 1.85), None),
+    # Google Gemma
+    "gemma-3-12b-it": (_rate(0.09, 0.29), None),
+    "gemma-3-27b-it": (_rate(0.23, 0.38), None),
+    "gemma-3-4b-it": (_rate(0.04, 0.08), None),
+    "gemma-4-26b-a4b": (_rate(0.13, 0.4), None),
+    "gemma-4-31b": (_rate(0.14, 0.4), None),
+    "gemma-4-e2b": (_rate(0.04, 0.08), None),
+    # MiniMax
+    "minimax-m2": (_rate(0.3, 1.2), None),
+    "minimax-m2.1": (_rate(0.3, 1.2), None),
+    "minimax-m2.5": (_rate(0.3, 1.2), None),
+    # Mistral
+    "devstral-2-123b": (_rate(0.4, 2), None),
+    "magistral-small-2509": (_rate(0.5, 1.5), None),
+    "ministral-3-14b-instruct": (_rate(0.2, 0.2), None),
+    "ministral-3-3b-instruct": (_rate(0.1, 0.1), None),
+    "ministral-3-8b-instruct": (_rate(0.15, 0.15), None),
+    "mistral-large-3-675b-instruct": (_rate(0.5, 1.5), None),
+    "voxtral-mini-3b-2507": (_rate(0.04, 0.04), None),
+    "voxtral-small-24b-2507": (_rate(0.1, 0.3), None),
+    # Moonshot Kimi
+    "kimi-k2-thinking": (_rate(0.6, 2.5), None),
+    "kimi-k2.5": (_rate(0.6, 3), None),
+    "kimi-k3": (_rate(3.3, 16.5), _rate(3.0, 15.0)),
+    # NVIDIA Nemotron
+    "nemotron-nano-12b": (_rate(0.2, 0.6), None),
+    "nemotron-nano-3-30b": (_rate(0.06, 0.24), None),
+    "nemotron-nano-9b": (_rate(0.06, 0.23), None),
+    "nemotron-super-3-120b": (_rate(0.15, 0.65), None),
+    # OpenAI gpt-oss safeguard
+    "gpt-oss-safeguard-120b": (_rate(0.15, 0.6), None),
+    "gpt-oss-safeguard-20b": (_rate(0.07, 0.2), None),
+    # Qwen
+    "qwen3-235b-a22b-2507": (_rate(0.22, 0.88), None),
+    "qwen3-32b": (_rate(0.15, 0.6), None),
+    "qwen3-coder-30b-a3b-instruct": (_rate(0.15, 0.6), None),
+    "qwen3-coder-480b-a35b-instruct": (_rate(0.45, 1.8), None),
+    "qwen3-coder-next": (_rate(0.5, 1.2), None),
+    "qwen3-next-80b-a3b-instruct": (_rate(0.14, 1.2), None),
+    "qwen3-vl-235b-a22b-instruct": (_rate(0.53, 2.66), None),
+    # Writer
+    "palmyra-vision-7b": (_rate(0.15, 0.6), None),
+    # xAI Grok
+    "grok-4.6": (_rate(2.2, 6.6), None),
+    "grok-4.7": (_rate(2.2, 6.6), _rate(2.0, 6.0)),
+    # Z.ai GLM
+    "glm-4.7": (_rate(0.6, 2.2), None),
+    "glm-4.7-flash": (_rate(0.07, 0.4), None),
+    "glm5": (_rate(1, 3.2), None),
 }
 
 # What the Playground offers for Bedrock: IDs that can be called as written (a global profile works from any commercial

@@ -64,7 +64,7 @@ def test_a_global_profile_of_a_model_with_no_global_rate_stays_unpriced():
 
 
 def test_a_model_that_is_not_listed_is_unknown_not_guessed():
-    assert pricing.price_for("bedrock", "mistral.mistral-large-3-675b-instruct") is None
+    assert pricing.price_for("bedrock", "mistral.pixtral-large-2502-v1:0") is None  # no usage type names this ID, so no rate
 
 
 def test_cost_is_input_plus_output_at_the_bedrock_rate():
@@ -393,7 +393,7 @@ def test_an_unlisted_bedrock_model_is_recorded_with_unknown_cost(admin_client, m
     k = _live_bedrock_key(admin_client)
     r = _chat(
         admin_client, k,
-        {"model": "bedrock/mistral.mistral-large-3-675b-instruct", "messages": [{"role": "user", "content": "hi"}]},
+        {"model": "bedrock/mistral.pixtral-large-2502-v1:0", "messages": [{"role": "user", "content": "hi"}]},
     )
     assert r.status_code == 200, r.text
     row = _last_row()
@@ -451,3 +451,24 @@ def test_only_the_bedrock_card_carries_the_aws_region(admin_client, monkeypatch)
     cards = {p["provider"]: p for p in admin_client.get("/api/workspace/providers").json()}
     assert cards["bedrock"]["region"] == "eu-west-1"
     assert all(cards[p]["region"] is None for p in cards if p != "bedrock")
+
+
+@pytest.mark.parametrize(
+    ("model", "rate"),
+    [
+        ("mistral.mistral-large-3-675b-instruct", (0.5, 1.5)),
+        ("us.deepseek.v3.2-v1:0", (0.62, 1.85)),
+        ("qwen.qwen3-32b-v1:0", (0.15, 0.6)),
+        ("moonshotai.kimi-k3", (3.3, 16.5)),
+        ("global.moonshotai.kimi-k3", (3.0, 15.0)),  # AWS lists a lower global rate for this one
+        ("zai.glm-4.7-flash", (0.07, 0.4)),
+    ],
+)
+def test_other_vendors_models_are_priced_from_the_aws_list(model, rate):
+    price = pricing.price_for("bedrock", model)
+    assert price is not None and (price["input"], price["output"]) == rate
+
+
+def test_a_global_profile_of_a_model_without_a_global_rate_and_unlisted_models_stay_unpriced():
+    assert pricing.price_for("bedrock", "global.xai.grok-4.6") is None  # AWS lists no global rate: never guessed
+    assert pricing.price_for("bedrock", "mistral.some-model-we-have-no-price-for-v1:0") is None
