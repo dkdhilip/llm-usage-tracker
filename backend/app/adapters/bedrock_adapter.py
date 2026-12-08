@@ -8,10 +8,6 @@ multi-turn history and images (as base64 data URLs, which is what Converse accep
 Nothing is silently dropped. A request that uses something this translation cannot carry (tools, a remote image URL,
 audio, ...) is refused with a 422 that names it, rather than answered as if it had not been sent."""
 
-import base64
-import binascii
-import json
-import re
 import time
 from uuid import uuid4
 
@@ -19,16 +15,13 @@ from fastapi import HTTPException
 
 from app import providers
 from app.adapters.base import UsageInfo
+from app.adapters.chat_common import check_fields, image_data_url, sse_from_completion, unsupported
 
 # Bedrock's Converse image formats; "jpg" is the common spelling of "jpeg".
 _IMAGE_FORMATS = {"png": "png", "jpeg": "jpeg", "jpg": "jpeg", "gif": "gif", "webp": "webp"}
-_DATA_URL = re.compile(r"^data:image/([a-z0-9.+-]+);base64,(.*)$", re.IGNORECASE | re.DOTALL)
 
-# Body fields this translation understands, and ones that change nothing about the answer.
+# Body fields this translation understands (the rest are refused by chat_common.check_fields, never dropped).
 _USED = {"model", "messages", "stream", "max_tokens", "max_completion_tokens", "temperature", "top_p", "stop"}
-_HARMLESS = {"stream_options", "user", "store", "metadata"}
-# Fields a client often sends at their default value; the default is fine, anything else is not supported.
-_ONLY_DEFAULT = {"n": 1, "presence_penalty": 0, "frequency_penalty": 0}
 
 _FINISH = {
     "end_turn": "stop",
@@ -41,31 +34,18 @@ _FINISH = {
 
 
 def _unsupported(what: str) -> HTTPException:
-    return HTTPException(
-        422,
-        detail={
-            "message": f"{what} is not supported for Bedrock through /v1/chat/completions",
-            "type": "invalid_request_error",
-            "code": "422",
-        },
-    )
+    return unsupported(what, "Bedrock")
 
 
 def _image_block(url: object) -> dict:
-    if isinstance(url, dict):
-        url = url.get("url")
-    match = _DATA_URL.match(url) if isinstance(url, str) else None
-    if not match:
+    parsed = image_data_url(url, "Bedrock")
+    if parsed is None:
         # Converse takes the image bytes (or an S3 location), never a link, and this gateway does not fetch URLs for you
         raise _unsupported("an image given as a web link (send it as a base64 data URL, data:image/png;base64,...)")
-    fmt = _IMAGE_FORMATS.get(match.group(1).lower())
+    subtype, data = parsed
+    fmt = _IMAGE_FORMATS.get(subtype)
     if fmt is None:
-        raise _unsupported(f"an image of type image/{match.group(1)} (Bedrock takes png, jpeg, gif or webp)")
-    data = match.group(2).strip()
-    try:
-        base64.b64decode(data, validate=True)
-    except (binascii.Error, ValueError):
-        raise _unsupported("an image whose base64 data is not valid") from None
+        raise _unsupported(f"an image of type image/{subtype} (Bedrock takes png, jpeg, gif or webp)")
     return {"image": {"format": fmt, "source": {"bytes": data}}}
 
 
@@ -92,15 +72,7 @@ def _content_blocks(content: object) -> list[dict]:
 
 def to_converse(body: dict) -> dict:
     """The Converse request for an OpenAI chat body. Raises a 422 for anything it cannot carry."""
-    for tool_field in ("tools", "tool_choice", "functions", "function_call", "response_format"):
-        if body.get(tool_field) not in (None, [], {}):
-            raise _unsupported(f"'{tool_field}'")
-    for name, value in body.items():
-        if name in _USED or name in _HARMLESS or value is None:
-            continue
-        if name in _ONLY_DEFAULT and value == _ONLY_DEFAULT[name]:
-            continue
-        raise _unsupported(f"'{name}'")
+    check_fields(body, _USED, "Bedrock")
 
     messages = body.get("messages")
     if not isinstance(messages, list) or not messages:
@@ -188,26 +160,7 @@ def call(model: str, body: dict, api_key: str) -> dict:
 
 def stream(model: str, body: dict, api_key: str):
     """Bedrock's real stream is a binary event stream, so the one reply is re-emitted as Chat Completions SSE lines."""
-    response = call(model, body, api_key)
-    choice = response["choices"][0]
-
-    def chunk(delta: dict, finish: str | None = None, usage: dict | None = None) -> str:
-        obj = {
-            "id": response["id"],
-            "object": "chat.completion.chunk",
-            "created": response["created"],
-            "model": model,
-            "choices": [{"index": 0, "delta": delta, "finish_reason": finish}],
-        }
-        if usage is not None:
-            obj["usage"] = usage
-        return "data: " + json.dumps(obj)
-
-    yield chunk({"role": "assistant", "content": choice["message"]["content"]})
-    yield ""
-    yield chunk({}, choice["finish_reason"], response["usage"])
-    yield ""
-    yield "data: [DONE]"
+    yield from sse_from_completion(call(model, body, api_key), model)
 
 
 def extract_usage(response: dict) -> UsageInfo:

@@ -12,6 +12,8 @@ from app.adapters.base import UsageInfo
 _CHAT_URLS = {
     "openai": "https://api.openai.com/v1/chat/completions",
     "openrouter": "https://openrouter.ai/api/v1/chat/completions",
+    # Gemini's OpenAI-compatible endpoint: the same wire format, so images, history and tools are forwarded as sent
+    "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
 }
 _RESPONSES_URL = "https://api.openai.com/v1/responses"
 _EMBEDDINGS_URL = "https://api.openai.com/v1/embeddings"
@@ -36,7 +38,7 @@ def _prep_chat_body(provider: str, body: dict) -> dict:
     return payload
 
 
-# ---- Chat Completions (openai, openrouter) ----
+# ---- Chat Completions (openai, openrouter, gemini) ----
 def call_chat(provider: str, body: dict, api_key: str) -> dict:
     return providers.send_request(
         _CHAT_URLS[provider], _chat_headers(provider, api_key), _prep_chat_body(provider, body)
@@ -45,6 +47,8 @@ def call_chat(provider: str, body: dict, api_key: str) -> dict:
 
 def stream_chat(provider: str, body: dict, api_key: str):
     payload = {**_prep_chat_body(provider, body), "stream": True}
+    if provider == "gemini":  # Gemini's stream only reports tokens when asked, and the gateway records them
+        payload["stream_options"] = {**(payload.get("stream_options") or {}), "include_usage": True}
     yield from providers.stream_request(_CHAT_URLS[provider], _chat_headers(provider, api_key), payload)
 
 
