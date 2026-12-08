@@ -101,6 +101,9 @@ def _provider_view(db: Session, workspace_id: int) -> list[dict]:
                 "configured": env or row is not None,
                 "source": "env" if env else ("workspace" if row else "none"),
                 "last4": row.last4 if (row and not env) else None,
+                # Bedrock is regional and one region serves the whole instance: shown so a 403 for a model that is not
+                # enabled can be checked against the right AWS region
+                "region": providers.bedrock_region() if p == "bedrock" else None,
                 "monthly_cap_usd": (
                     float(row.monthly_cap_usd)
                     if (row and row.monthly_cap_usd is not None)

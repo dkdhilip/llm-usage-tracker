@@ -165,6 +165,7 @@ export interface WorkspaceProvider {
   configured: boolean;
   source: "env" | "workspace" | "none";
   last4: string | null;
+  region?: string | null; // Amazon Bedrock only: the AWS region the gateway calls
   monthly_cap_usd: number | null; // null => the default applies (no limit unless the server sets one)
   spend_this_month: number;
 }
@@ -234,13 +235,13 @@ export interface ModelPricingRow {
 }
 
 export type IntegrationTarget = "hosted" | "local";
-export type IntegrationProviderId = "openai" | "anthropic" | "gemini";
+export type IntegrationProviderId = "openai" | "anthropic" | "gemini" | "bedrock";
 
 export interface IntegrationProvider {
   provider: IntegrationProviderId;
   label: string;
   sdk: string;
-  intro?: string; // lead-in shown above the steps (OpenAI only)
+  intro?: string; // lead-in shown above the steps (OpenAI and Amazon Bedrock)
   install: string;
   gateway_url: string;
   base_url: string;
@@ -248,7 +249,7 @@ export interface IntegrationProvider {
   env_vars: { name: string; value: string; comment: string }[];
   env_file: string;
   code: string;
-  alt_title?: string; // a second, explicit-configuration snippet (OpenAI only)
+  alt_title?: string; // a second, explicit-configuration snippet (OpenAI and Amazon Bedrock)
   alt_code?: string;
   model_example: string;
   notes: string[];

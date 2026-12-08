@@ -65,6 +65,7 @@ export function ProviderRow({
         {p.source === "env" && <Badge>set via server env</Badge>}
         {p.source === "workspace" && !showInput && <Badge variant="success">saved ····{p.last4}</Badge>}
         {p.source === "none" && <Badge>No key yet</Badge>}
+        {p.region && <Badge>region {p.region}</Badge>}
         {p.source === "workspace" && !showInput && (
           <div className="ml-auto flex items-center gap-1">
             <Button size="sm" variant="ghost" aria-label={`Replace ${name} key`} onClick={() => setEditing(true)}>
