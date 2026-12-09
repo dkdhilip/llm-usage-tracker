@@ -6,6 +6,9 @@ import re
 from app import pricing
 
 CURRENT = {
+    ("openai", "gpt-6.2-sol"): (2.00, 10.00),
+    ("openai", "gpt-6.2-astra"): (8.00, 40.00),
+    ("openai", "gpt-5.6-sol"): (5.00, 30.00),
     ("openai", "gpt-6.1-sol"): (2.00, 10.00),
     ("openai", "gpt-6-luna"): (0.10, 0.50),
     ("openai", "gpt-5.4-mini"): (0.75, 4.50),

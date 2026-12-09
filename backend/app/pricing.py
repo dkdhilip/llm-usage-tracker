@@ -63,18 +63,30 @@ CATALOG_SOURCES: dict[str, tuple[str, ...]] = {
 CONFIGURED_PRICING: dict[tuple[str, str], Pricing] = {
     # ---- OpenAI ---- (standard tier, short context; developers.openai.com/api/docs/pricing and the per-model pages,
     # verified 2026-10-27). Deprecated-but-still-callable models are listed after the current ones.
+    ("openai", "gpt-6.2-astra"): {"input": 8.00, "output": 40.00},
+    ("openai", "gpt-6.2-sol"): {"input": 2.00, "output": 10.00},
     ("openai", "gpt-6-astra"): {"input": 10.00, "output": 50.00},
     ("openai", "gpt-6.1-sol"): {"input": 2.00, "output": 10.00},
     ("openai", "gpt-6.1-terra"): {"input": 1.00, "output": 5.00},
     ("openai", "gpt-6-sol"): {"input": 2.00, "output": 10.00},
     ("openai", "gpt-6-luna"): {"input": 0.10, "output": 0.50},
-    # gpt-5.6-sol is on a promotional rate listed through at least 2026-11-21 (no later rate is published): re-check then.
-    ("openai", "gpt-5.6-sol"): {"input": 4.00, "output": 20.00},
+    # gpt-5.6-sol's promotional rate (4/20) has ended; the pricing page lists 5/30 (re-read 2026-12-09).
+    ("openai", "gpt-5.6-sol"): {"input": 5.00, "output": 30.00},
     ("openai", "gpt-5.6-terra"): {"input": 2.00, "output": 12.00},
     ("openai", "gpt-5.6-luna"): {"input": 0.20, "output": 1.20},
     # Cyber models are for approved security work (trusted access); gpt-5.5-cyber is on the pricing page only.
+    ("openai", "gpt-6-cyber"): {"input": 20.00, "output": 100.00},
     ("openai", "gpt-5.6-cyber"): {"input": 12.50, "output": 75.00},
     ("openai", "gpt-5.5-cyber"): {"input": 12.50, "output": 75.00},
+    ("openai", "gpt-5.5-cyber-preview"): {"input": 12.50, "output": 75.00},
+    # Industry editions (healthcare, law) and gpt-6-rosalind, for approved organizations; same rates as their base model.
+    ("openai", "gpt-6.2-astra-law"): {"input": 8.00, "output": 40.00},
+    ("openai", "gpt-6-astra-law"): {"input": 10.00, "output": 50.00},
+    ("openai", "gpt-6.2-astra-healthcare"): {"input": 8.00, "output": 40.00},
+    ("openai", "gpt-6.2-sol-healthcare"): {"input": 2.00, "output": 10.00},
+    ("openai", "gpt-6-astra-healthcare"): {"input": 10.00, "output": 50.00},
+    ("openai", "gpt-6.1-sol-healthcare"): {"input": 2.00, "output": 10.00},
+    ("openai", "gpt-6-rosalind"): {"input": 10.00, "output": 50.00},
     ("openai", "gpt-5.5"): {"input": 5.00, "output": 30.00},
     ("openai", "gpt-5.5-pro"): {"input": 30.00, "output": 180.00},
     ("openai", "gpt-5.4"): {"input": 2.50, "output": 15.00},
