@@ -81,6 +81,7 @@ function Budget({ k }: { k: KeyRow }) {
   const over = pct >= 100;
   const warn = !over && pct >= 80;
   const per = k.budget_period === "custom" ? "" : `/${k.budget_period[0]}`;
+  const unpriced = k.unpriced_requests ?? 0;
   return (
     <div className="w-40" title={`${usd(k.spend_period)} of ${usd(limit)}`}>
       <div className="flex justify-between gap-2 whitespace-nowrap text-xs text-fg-muted">
@@ -105,6 +106,12 @@ function Budget({ k }: { k: KeyRow }) {
           style={{ width: `${pct === 0 ? 0 : Math.min(100, Math.max(2, pct))}%` }}
         />
       </div>
+      {unpriced > 0 && (
+        // calls to a model with no price have no cost, so they cannot count towards the budget
+        <div className="mt-1 text-xs text-fg-muted">
+          Budget excludes {num(unpriced)} unpriced {unpriced === 1 ? "call" : "calls"}
+        </div>
+      )}
     </div>
   );
 }

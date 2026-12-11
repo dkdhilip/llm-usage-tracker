@@ -216,7 +216,28 @@ def _budget_label(vk: VirtualKey) -> str:
 
 
 def enforce_budget(db: Session, vk: VirtualKey) -> None:
-    if vk.monthly_budget_usd is None or _budget_window(vk) is None:
+    if vk.monthly_budget_usd is None:
+        return
+    if vk.budget_period == "custom" and vk.budget_start and vk.budget_end:
+        # A custom budget is "spend this much, between these dates". Outside the dates the key is closed, not
+        # unlimited: before the window opens or after it ends nothing is allowed through.
+        now = datetime.now(UTC)
+        if now < vk.budget_start or now >= vk.budget_end:
+            label = _budget_label(vk)
+            when = (
+                f"has not started yet (it opens {vk.budget_start.date()})"
+                if now < vk.budget_start
+                else "has ended"
+            )
+            raise HTTPException(
+                status_code=402,
+                detail={
+                    "message": f"the budget window {label} {when}; edit the key's budget to open a new one",
+                    "type": "budget_window_closed",
+                    "code": "402",
+                },
+            )
+    if _budget_window(vk) is None:
         return
     spent = period_spend(db, vk)
     if spent >= float(vk.monthly_budget_usd):

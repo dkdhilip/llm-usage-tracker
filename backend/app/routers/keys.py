@@ -41,6 +41,9 @@ def _custom_window(body) -> tuple[datetime, datetime]:
         raise HTTPException(422, "custom budget period requires budget_start and budget_end")
     if body.budget_end < body.budget_start:
         raise HTTPException(422, "budget_end must be on or after budget_start")
+    if body.budget_end < datetime.now(UTC).date():
+        # a window that has already ended would block every call from the moment the key is created
+        raise HTTPException(422, "budget_end is in the past; choose today or a later date")
     start = datetime.combine(body.budget_start, datetime.min.time(), tzinfo=UTC)
     end = datetime.combine(body.budget_end, datetime.min.time(), tzinfo=UTC) + timedelta(days=1)
     return start, end

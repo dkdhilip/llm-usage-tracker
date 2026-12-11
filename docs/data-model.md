@@ -17,7 +17,9 @@
   (both `NOT NULL DEFAULT false`: per-key logging switches, see [Per-key logging](content-logging.md#per-key-logging)). `assigned_user_id` NULL = workspace-level (admin-only
   visibility); set = that Team Member sees it. Only the HMAC hash + an 11-char prefix are stored;
   the raw key is shown once. Per-key **budget**: `$X` per `1 day` / `1 week` / `1 month`
-  (rolling), or a `custom` fixed `[budget_start, budget_end]` range → `402` when spent.
+  (rolling), or a `custom` fixed `[budget_start, budget_end]` range → `402 budget_exceeded` when spent. A custom
+  range is closed outside its dates: before it opens and after it ends every call gets `402 budget_window_closed`
+  (it does not become unlimited), and creating or editing a key with an end date in the past is a `422`.
   `expires_at` NULL = never expires; past it, `require_virtual_key` rejects the key with the same
   generic `401` as a revoked/unknown one (no state leak).
 - **allowed_providers** — `(virtual_key_id, provider)`, unique. The per-key provider ACL enforced

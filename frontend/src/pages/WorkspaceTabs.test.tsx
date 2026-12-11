@@ -256,6 +256,21 @@ describe("Workspace keys table", () => {
     expect(bar).toHaveAttribute("aria-valuenow", "85");
   });
 
+  it("says the budget leaves out calls to models with no price, only when the key has a budget and such calls exist", async () => {
+    vi.mocked(api.listKeys).mockResolvedValue([
+      key({ id: 1, label: "some", monthly_budget_usd: 10, spend_period: 1, unpriced_requests: 3 }),
+      key({ id: 2, label: "one", monthly_budget_usd: 10, spend_period: 1, unpriced_requests: 1 }),
+      key({ id: 3, label: "none", monthly_budget_usd: 10, spend_period: 1, unpriced_requests: 0 }),
+      key({ id: 4, label: "nobudget", monthly_budget_usd: null, unpriced_requests: 5 }),
+    ]);
+    page();
+    await screen.findByText("some");
+    expect(within(keyRow("some")).getByText("Budget excludes 3 unpriced calls")).toBeInTheDocument();
+    expect(within(keyRow("one")).getByText("Budget excludes 1 unpriced call")).toBeInTheDocument();
+    expect(within(keyRow("none")).queryByText(/unpriced call/)).toBeNull();
+    expect(within(keyRow("nobudget")).queryByText(/Budget excludes/)).toBeNull();
+  });
+
   it("pauses and resumes a key from its menu, and says Paused", async () => {
     const user = userEvent.setup();
     page();
