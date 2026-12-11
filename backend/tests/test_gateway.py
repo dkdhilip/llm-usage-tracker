@@ -208,6 +208,24 @@ def test_budget_period_stored_and_used(client, admin_client, make_key):
     assert admin_client.get("/api/keys").json()[0]["budget_period"] == "day"
 
 
+def _move_window(key_prefix: str, start_days_ago: int, end_days_ago: int) -> None:
+    """Shift a custom window to a past/future position directly in the DB (the API refuses a window that has already
+    ended, so a window can only get there by time passing)."""
+    import datetime as _dt
+
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import VirtualKey
+
+    day = _dt.datetime.now(_dt.UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    with SessionLocal() as db:
+        vk = db.scalar(select(VirtualKey).where(VirtualKey.key_prefix == key_prefix))
+        vk.budget_start = day - _dt.timedelta(days=start_days_ago)
+        vk.budget_end = day - _dt.timedelta(days=end_days_ago)
+        db.commit()
+
+
 def test_custom_budget_window(client, admin_client, make_live_key, mock_provider):
     import datetime as _dt
 
@@ -221,15 +239,63 @@ def test_custom_budget_window(client, admin_client, make_live_key, mock_provider
     )
     r = _chat(client, k["key"])
     assert r.status_code == 402 and "for " in r.json()["detail"]["message"]
+    assert r.json()["detail"]["type"] == "budget_exceeded"  # inside the window the budget is enforced as before
 
-    k2 = make_live_key(
+
+def test_custom_budget_window_that_has_ended_blocks_the_key(client, admin_client, make_live_key, mock_provider):
+    import datetime as _dt
+
+    today = _dt.date.today()
+    k = make_live_key(
         allowed_providers=["openrouter"],
-        monthly_budget_usd=0,
+        monthly_budget_usd=5,
         budget_period="custom",
-        budget_start=str(today - _dt.timedelta(days=10)),
-        budget_end=str(today - _dt.timedelta(days=5)),
+        budget_start=str(today),
+        budget_end=str(today),
     )
-    assert _chat(client, k2["key"]).status_code == 200
+    assert _chat(client, k["key"]).status_code == 200  # open today
+
+    _move_window(k["key_prefix"], start_days_ago=10, end_days_ago=5)  # time passes: the window is over
+    r = _chat(client, k["key"])
+    assert r.status_code == 402
+    assert r.json()["detail"]["type"] == "budget_window_closed"
+    assert "ended" in r.json()["detail"]["message"]
+
+
+def test_custom_budget_window_that_has_not_started_blocks_the_key(client, admin_client, make_live_key, mock_provider):
+    import datetime as _dt
+
+    today = _dt.date.today()
+    k = make_live_key(
+        allowed_providers=["openrouter"],
+        monthly_budget_usd=5,
+        budget_period="custom",
+        budget_start=str(today + _dt.timedelta(days=3)),
+        budget_end=str(today + _dt.timedelta(days=9)),
+    )
+    r = _chat(client, k["key"])
+    assert r.status_code == 402
+    assert r.json()["detail"]["type"] == "budget_window_closed"
+    assert "not started" in r.json()["detail"]["message"]
+
+
+def test_custom_budget_window_in_the_past_is_refused_at_create_and_edit(admin_client, make_key):
+    import datetime as _dt
+
+    today = _dt.date.today()
+    past = {
+        "budget_period": "custom",
+        "budget_start": str(today - _dt.timedelta(days=10)),
+        "budget_end": str(today - _dt.timedelta(days=5)),
+    }
+    r = admin_client.post("/api/keys", json={"label": "late", "allowed_providers": ["openrouter"], "monthly_budget_usd": 5, **past})
+    assert r.status_code == 422 and "past" in r.text
+
+    k = make_key(monthly_budget_usd=5)
+    assert admin_client.patch(f"/api/keys/{k['id']}", json=past).status_code == 422
+    # today as the end date is still fine (the end date is inclusive)
+    ok = {"budget_period": "custom", "budget_start": str(today), "budget_end": str(today)}
+    assert admin_client.patch(f"/api/keys/{k['id']}", json=ok).status_code == 200
 
 
 def test_custom_budget_requires_dates(admin_client):
